@@ -1,0 +1,65 @@
+import express from "express";
+import { Webhooks } from "@octokit/webhooks";
+import { config } from "dotenv";
+import { buildQueue } from "./worker/queue";
+
+config();
+
+const app = express();
+const port = process.env.PORT || 8080;
+const TARGET_BRANCH = process.env.TARGET_BRANCH || "main";
+
+
+// Express needs the raw body to verify GitHub signatures properly
+app.use(express.raw({ type: "application/json" }));
+
+const webhooks = new Webhooks({
+  secret: process.env.WEBHOOK_SECRET as string,
+});
+
+app.post("/webhook", async (req, res) => {
+  const signature = req.headers["x-hub-signature-256"] as string;
+  const body = req.body.toString();
+
+  if (!(await webhooks.verify(body, signature))) {
+    res.status(401).send("Unauthorized");
+    return;
+  }
+
+  const eventType = req.headers["x-github-event"] as string;
+  if(eventType !== "push"){
+      res.status(200).send("Event type not handled");
+      return;
+  } 
+
+  const payload = JSON.parse(body);
+  const branch = payload.ref.split("/").pop();
+
+  if(branch != TARGET_BRANCH){
+    res.status(200).send("Branch not handled");
+    return;
+  }
+
+  const repoUrl = payload.repository.clone_url;
+  const commitSha = payload.after;
+  const repoName = payload.repository.name;
+
+  console.log(`Push verified: ${repoName}@${commitSha} on ${branch}`);
+  await buildQueue.add("build", { repoUrl, branch, commitSha, repoName });
+  
+  console.log(`Build job added to queue for ${repoName}@${commitSha} on ${branch}`);
+  
+
+
+  console.log("Verified successfully");
+  res.status(200).send("OK");
+});
+
+
+
+
+
+
+app.listen(port, () => {
+  console.log(`Server listening on port ${port}`);
+});
