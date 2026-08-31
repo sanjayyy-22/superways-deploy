@@ -1,7 +1,7 @@
 import express from "express";
 import { Webhooks } from "@octokit/webhooks";
 import { config } from "dotenv";
-import { buildQueue } from "./worker/queue";
+import { buildQueue } from "./src/worker/queue.js";
 
 config();
 
