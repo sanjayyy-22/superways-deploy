@@ -23,10 +23,12 @@
     "bullmq": "^6.1.2",
     "express": "^5.2.1",
     "ioredis": "^6.0.0",
-    "ngrok": "^5.0.0-beta.2"
+    "ngrok": "^5.0.0-beta.2",
+    "simple-git": "^3.36.0"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
+    "@types/node": "^26.2.0",
     "dotenv": "^17.4.2",
     "nodemon": "^3.1.14",
     "ts-node": "^10.9.2",
