@@ -21,14 +21,18 @@
   "dependencies": {
     "@octokit/webhooks": "^14.2.0",
     "bullmq": "^6.1.2",
+    "dockerode": "^5.0.1",
     "express": "^5.2.1",
     "ioredis": "^6.0.0",
     "ngrok": "^5.0.0-beta.2",
-    "simple-git": "^3.36.0"
+    "simple-git": "^3.36.0",
+    "tar-fs": "^3.1.3"
   },
   "devDependencies": {
+    "@types/dockerode": "^4.0.1",
     "@types/express": "^5.0.6",
     "@types/node": "^26.2.0",
+    "@types/tar-fs": "^2.0.4",
     "dotenv": "^17.4.2",
     "nodemon": "^3.1.14",
     "ts-node": "^10.9.2",
