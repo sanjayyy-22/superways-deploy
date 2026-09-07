@@ -5,6 +5,7 @@ import fs from "fs/promises";
 import type { BuildJobData } from "./queue.js";
 import { detectRuntime } from "../detector/detector.js";
 import { buildDockerImage } from "../builder/builder.js";
+import { runContainer } from "../deploy/deploy.js";
 
 const connection = {
   host: process.env.REDIS_HOST || "localhost",
@@ -61,12 +62,12 @@ const worker = new Worker<BuildJobData>(
     const detection = await detectRuntime(clonedPath);
     console.log(`[${job.id}] Detected runtime: ${detection.runtime}`);
 
-   // M7: build the Docker image
     const imageTag = `krane/${job.data.repoName}:${job.data.commitSha.slice(0, 7)}`;
     await buildDockerImage(clonedPath, detection, imageTag, job.id!);
 
-    // TODO M8: run this image as a container
-    return { clonedPath, runtime: detection.runtime, imageTag };
+    const { containerId, hostPort } = await runContainer(imageTag, job.data.repoName, job.id!);
+    
+    return { clonedPath, runtime: detection.runtime, imageTag, containerId, hostPort };
   },
   { connection }
 );
