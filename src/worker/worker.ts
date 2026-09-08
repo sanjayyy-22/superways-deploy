@@ -6,6 +6,7 @@ import type { BuildJobData } from "./queue.js";
 import { detectRuntime } from "../detector/detector.js";
 import { buildDockerImage } from "../builder/builder.js";
 import { runContainer } from "../deploy/deploy.js";
+import { recordDeployment, markPreviousDeploymentsReplaced, getAllDeployments } from "../store/store.js";
 
 const connection = {
   host: process.env.REDIS_HOST || "localhost",
@@ -66,7 +67,17 @@ const worker = new Worker<BuildJobData>(
     await buildDockerImage(clonedPath, detection, imageTag, job.id!);
 
     const { containerId, hostPort } = await runContainer(imageTag, job.data.repoName, job.id!);
-    
+    markPreviousDeploymentsReplaced(job.data.repoName);
+    recordDeployment({
+      repoName: job.data.repoName,
+      commitSha: job.data.commitSha,
+      imageTag,
+      containerId,
+      containerName: `krane-${job.data.repoName}`,
+      hostPort,
+    });
+
+    console.log(`[${job.id}] Deployment recorded in database`);
     return { clonedPath, runtime: detection.runtime, imageTag, containerId, hostPort };
   },
   { connection }
@@ -74,6 +85,7 @@ const worker = new Worker<BuildJobData>(
 
 worker.on("completed", (job) => {
   console.log(`[${job.id}] Job completed`);
+  console.log(getAllDeployments());
 });
 
 worker.on("failed", (job, err) => {

@@ -4,7 +4,7 @@ const docker = new Docker();
 
 export interface RunResult{
     containerId: string;
-    hostPort: string;
+    hostPort: number;
 }
 
 async function removeExistingContainer(containerName: string, jobId: string | number){
@@ -44,5 +44,5 @@ export async function runContainer(imageTag: string, repoName:string, jobId: str
 
     console.log(`[${jobId}] Container started: ${container.id.slice(0, 12)} -> localhost:${hostPort}`);
 
-    return { containerId: container.id, hostPort };
+    return { containerId: container.id, hostPort: parseInt(hostPort) };
 }
