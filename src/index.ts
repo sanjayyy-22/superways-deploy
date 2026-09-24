@@ -2,6 +2,7 @@ import express from "express";
 import { Webhooks } from "@octokit/webhooks";
 import { config } from "dotenv";
 import { buildQueue } from "./worker/queue.js";
+import { createLogServer } from "./api/log.js";
 
 config();
 
@@ -59,7 +60,8 @@ app.post("/webhook", async (req, res) => {
 
 
 
-
-app.listen(port, () => {
+const httpServer = app.listen(port, () => {
   console.log(`Server listening on port ${port}`);
 });
+
+createLogServer(httpServer);
