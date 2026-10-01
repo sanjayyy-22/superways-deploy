@@ -7,5 +7,6 @@
     }
   },
   "forwardPorts": [8080, 6379],
-  "postStartCommand": "docker start krane-redis 2>/dev/null || docker run -d --name krane-redis -p 6379:6379 redis:7-alpine"
+  "postStartCommand": "docker start krane-redis 2>/dev/null || docker run -d --name krane-redis -p 6379:6379 redis:7-alpine",
+  "postCreateCommand": "cd backend && npm install && cd ../frontend && npm install"
 }

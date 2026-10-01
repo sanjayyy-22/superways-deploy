@@ -7,11 +7,15 @@ import { detectRuntime } from "../detector/detector.js";
 import { buildDockerImage } from "../builder/builder.js";
 import { runContainer } from "../deploy/deploy.js";
 import { recordDeployment, markPreviousDeploymentsReplaced, getAllDeployments } from "../store/store.js";
+import dotenv from "dotenv";
+dotenv.config();
 
 const connection = {
   host: process.env.REDIS_HOST || "localhost",
   port: Number(process.env.REDIS_PORT) || 6379,
 };
+
+
 
 const WORKSPACE_DIR = path.join(process.cwd(), "workspace");
 
@@ -24,7 +28,7 @@ async function cloneRepo(job: Job<BuildJobData>) {
 
   console.log(`[${job.id}] Cloning ${repoUrl} (${branch}) into ${jobDir}`);
 
-  const token = process.env.GITHUB_CLONE_TOKEN || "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";
+  const token = process.env.GITHUB_CLONE_TOKEN;
   if (!token) throw new Error("GITHUB_CLONE_TOKEN environment variable is required");
   
   const authenticatedUrl = repoUrl.replace(

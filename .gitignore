@@ -1,5 +1,6 @@
-.env
-node_modules
-package-lock.json
-workspace
-krane.db*
+backend/node_modules/
+backend/workspace/
+backend/krane.db*
+backend/.env
+frontend/node_modules/
+frontend/dist/

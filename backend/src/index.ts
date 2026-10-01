@@ -2,7 +2,9 @@ import express from "express";
 import { Webhooks } from "@octokit/webhooks";
 import { config } from "dotenv";
 import { buildQueue } from "./worker/queue.js";
-import { createLogServer } from "./api/log.js";
+import { streamLogsHandler } from "./api/log.js";
+import { getAllDeployments } from "./store/store.js";
+import cors from "cors";
 
 config();
 
@@ -13,6 +15,7 @@ const TARGET_BRANCH = process.env.TARGET_BRANCH || "main";
 
 // Express needs the raw body to verify GitHub signatures properly
 app.use(express.raw({ type: "application/json" }));
+app.use(cors());
 
 const webhooks = new Webhooks({
   secret: process.env.WEBHOOK_SECRET as string,
@@ -56,7 +59,9 @@ app.post("/webhook", async (req, res) => {
   res.status(200).send("OK");
 });
 
-
+app.get("/api/deployments", (req, res) => {
+  res.json(getAllDeployments());
+});
 
 
 
@@ -64,4 +69,4 @@ const httpServer = app.listen(port, () => {
   console.log(`Server listening on port ${port}`);
 });
 
-createLogServer(httpServer);
+app.get("/logs", streamLogsHandler);
