@@ -20,6 +20,15 @@ db.exec(`
   )
 `);
 
+
+db.exec(`
+  CREATE TABLE IF NOT EXISTS restart_attempts (
+    deployment_id INTEGER NOT NULL,
+    attempted_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (deployment_id) REFERENCES deployments(id)
+  )
+`);
+
 export interface Deployment {
   id: number;
   repo_name: string;
@@ -64,4 +73,19 @@ export function getLatestDeployment(repoName: string): Deployment | undefined {
 
 export function getAllDeployments(): Deployment[] {
   return db.prepare(`SELECT * FROM deployments ORDER BY created_at DESC`).all() as Deployment[];
+}
+
+export function markDeploymentFailed(deploymentId: number): void {
+  db.prepare(`UPDATE deployments SET status = 'failed' WHERE id = ?`).run(deploymentId);
+}
+
+export function getRestartCount(deploymentId: number): number {
+  const row = db.prepare(`
+    SELECT COUNT(*) as count FROM restart_attempts WHERE deployment_id = ?
+  `).get(deploymentId) as { count: number };
+  return row.count;
+}
+
+export function recordRestartAttempt(deploymentId: number): void {
+  db.prepare(`INSERT INTO restart_attempts (deployment_id) VALUES (?)`).run(deploymentId);
 }

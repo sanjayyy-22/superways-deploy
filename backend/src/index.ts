@@ -4,6 +4,7 @@ import { config } from "dotenv";
 import { buildQueue } from "./worker/queue.js";
 import { streamLogsHandler } from "./api/log.js";
 import { getAllDeployments } from "./store/store.js";
+import { startHealthChecker } from "./health/health.js";
 import cors from "cors";
 
 config();
@@ -67,6 +68,7 @@ app.get("/api/deployments", (req, res) => {
 
 const httpServer = app.listen(port, () => {
   console.log(`Server listening on port ${port}`);
+  startHealthChecker();
 });
 
 app.get("/logs", streamLogsHandler);
