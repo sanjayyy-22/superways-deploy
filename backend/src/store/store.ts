@@ -1,5 +1,6 @@
 import Database from "better-sqlite3";
 import path from "path";
+import crypto from "crypto";
 
 const DB_PATH = path.join(process.cwd(), "krane.db");
 const db = new Database(DB_PATH);
@@ -28,6 +29,71 @@ db.exec(`
     FOREIGN KEY (deployment_id) REFERENCES deployments(id)
   )
 `);
+
+db.exec(`
+  CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    github_id INTEGER NOT NULL UNIQUE,
+    login TEXT NOT NULL,
+    name TEXT,
+    email TEXT,
+    avatar_url TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE TABLE IF NOT EXISTS sessions (
+    id TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL,
+    expires_at TEXT NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users(id)
+  );
+`);
+
+export interface User {
+  id: number;
+  github_id: number;
+  login: string;
+  name: string | null;
+  email: string | null;
+  avatar_url: string | null;
+  created_at: string;
+}
+
+export function upsertUser(u: {
+  githubId: number;
+  login: string;
+  name: string | null;
+  email: string | null;
+  avatarUrl: string | null;
+}): User {
+  db.prepare(`
+    INSERT INTO users (github_id, login, name, email, avatar_url)
+    VALUES (@githubId, @login, @name, @email, @avatarUrl)
+    ON CONFLICT(github_id) DO UPDATE SET
+      login = excluded.login, name = excluded.name,
+      email = excluded.email, avatar_url = excluded.avatar_url
+  `).run(u);
+  return db.prepare(`SELECT * FROM users WHERE github_id = ?`).get(u.githubId) as User;
+}
+
+export function createSession(userId: number, ttlMs: number): string {
+  const id = crypto.randomBytes(32).toString("hex");
+  const expiresAt = new Date(Date.now() + ttlMs).toISOString();
+  db.prepare(`INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)`).run(id, userId, expiresAt);
+  return id;
+} 
+
+export function getUserBySession(sessionId: string): User | undefined {
+  return db.prepare(`
+    SELECT users.* FROM sessions
+    JOIN users ON users.id = sessions.user_id
+    WHERE sessions.id = ? AND sessions.expires_at > ?
+  `).get(sessionId, new Date().toISOString()) as User | undefined;
+}
+
+export function deleteSession(sessionId: string): void {
+  db.prepare(`DELETE FROM sessions WHERE id = ?`).run(sessionId);
+}
+
 
 export interface Deployment {
   id: number;

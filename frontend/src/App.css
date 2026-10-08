@@ -210,3 +210,22 @@ tr:hover td {
   color: #f85149;
 }
 .badge.failed::before { background: #f85149; }
+
+.topbar { display: flex; align-items: center; justify-content: space-between; padding: 12px 24px; background: #161b22; border-bottom: 1px solid #30363d; }
+.topbar-left, .topbar-right { display: flex; align-items: center; gap: 20px; }
+.brand { font-weight: 700; }
+.topbar nav { display: flex; gap: 4px; }
+.topbar nav a { color: #8b949e; text-decoration: none; font-size: 0.88rem; padding: 6px 12px; border-radius: 6px; }
+.topbar nav a:hover, .topbar nav a.active { color: #e6edf3; background: #21262d; }
+.avatar { width: 28px; height: 28px; border-radius: 50%; }
+.avatar-lg { width: 72px; height: 72px; border-radius: 50%; }
+.username { font-size: 0.85rem; color: #c9d1d9; }
+.btn { display: inline-block; text-decoration: none; }
+.btn.secondary { background: #21262d; border: 1px solid #30363d; }
+.btn.secondary:hover { background: #30363d; }
+.login-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+.login-card { padding: 40px; text-align: center; width: 360px; }
+.login-card p { color: #8b949e; margin-bottom: 24px; }
+.profile-body { display: flex; gap: 20px; padding: 20px 18px; align-items: center; }
+.profile-name { font-size: 1.1rem; font-weight: 600; }
+.page-loading { padding: 40px; text-align: center; color: #8b949e; }

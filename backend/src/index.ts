@@ -1,15 +1,20 @@
 import express from "express";
 import { Webhooks } from "@octokit/webhooks";
 import { config } from "dotenv";
+import cookieParser from "cookie-parser";
 import { buildQueue } from "./worker/queue.js";
 import { streamLogsHandler } from "./api/log.js";
 import { getAllDeployments } from "./store/store.js";
 import { startHealthChecker } from "./health/health.js";
 import cors from "cors";
+import { authRouter, requireAuth } from "./api/auth.js";
 
 config();
 
 const app = express();
+app.use(cookieParser());
+app.use(authRouter);
+
 const port = process.env.PORT || 8080;
 const TARGET_BRANCH = process.env.TARGET_BRANCH || "main";
 
@@ -22,7 +27,7 @@ const webhooks = new Webhooks({
   secret: process.env.WEBHOOK_SECRET as string,
 });
 
-app.post("/webhook", async (req, res) => {
+app.post("/webhook", express.raw({ type: "application/json" }), async (req, res) => {
   const signature = req.headers["x-hub-signature-256"] as string;
   const body = req.body.toString();
 
@@ -60,7 +65,7 @@ app.post("/webhook", async (req, res) => {
   res.status(200).send("OK");
 });
 
-app.get("/api/deployments", (req, res) => {
+app.get("/api/deployments", requireAuth, (req, res) => {
   res.json(getAllDeployments());
 });
 
@@ -71,4 +76,4 @@ const httpServer = app.listen(port, () => {
   startHealthChecker();
 });
 
-app.get("/logs", streamLogsHandler);
+app.get("/logs", requireAuth, streamLogsHandler);
