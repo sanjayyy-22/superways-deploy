@@ -8,6 +8,7 @@ import { buildDockerImage } from "../builder/builder.js";
 import { runContainer } from "../deploy/deploy.js";
 import { recordDeployment, markPreviousDeploymentsReplaced, getAllDeployments } from "../store/store.js";
 import dotenv from "dotenv";
+import { runExclusive } from "./mutex.js";
 dotenv.config();
 
 const connection = {
@@ -61,6 +62,7 @@ async function cloneRepo(job: Job<BuildJobData>) {
 const worker = new Worker<BuildJobData>(
   "buildQueue",
   async (job) => {
+    return runExclusive(job.data.repoName, async () => {
     console.log(`[${job.id}] Starting job for ${job.data.repoName}`);
     const clonedPath = await cloneRepo(job);
 
@@ -83,8 +85,9 @@ const worker = new Worker<BuildJobData>(
 
     console.log(`[${job.id}] Deployment recorded in database`);
     return { clonedPath, runtime: detection.runtime, imageTag, containerId, hostPort };
+    });
   },
-  { connection }
+  { connection, concurrency: 5 }
 );
 
 worker.on("completed", (job) => {
