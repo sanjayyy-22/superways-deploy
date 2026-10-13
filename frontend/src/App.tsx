@@ -5,6 +5,7 @@ import Login from "./pages/Login";
 import Deployments from "./pages/Deployments";
 import Profile from "./pages/Profile";
 import AddRepo from "./pages/AddRepo";
+import Projects from "./pages/Projects";
 
 export default function App() {
   return (
@@ -15,6 +16,7 @@ export default function App() {
           <Route path="/" element={<Deployments />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/repos" element={<AddRepo />} />
+          <Route path="/projects" element={<Projects />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
