@@ -4,6 +4,7 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import Login from "./pages/Login";
 import Deployments from "./pages/Deployments";
 import Profile from "./pages/Profile";
+import AddRepo from "./pages/AddRepo";
 
 export default function App() {
   return (
@@ -13,6 +14,7 @@ export default function App() {
         <Route element={<Layout />}>
           <Route path="/" element={<Deployments />} />
           <Route path="/profile" element={<Profile />} />
+          <Route path="/repos" element={<AddRepo />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

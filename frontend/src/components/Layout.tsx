@@ -18,6 +18,7 @@ export default function Layout() {
           <nav>
             <NavLink to="/" end>Deployments</NavLink>
             <NavLink to="/profile">Profile</NavLink>
+            <NavLink to="/repos">Add repository</NavLink>
           </nav>
         </div>
         <div className="topbar-right">
