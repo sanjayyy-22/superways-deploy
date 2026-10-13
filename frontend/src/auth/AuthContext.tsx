@@ -7,6 +7,7 @@ export interface User {
   email: string | null;
   avatar_url: string | null;
   created_at: string;
+  has_repo_access: number;
 }
 
 interface AuthState {

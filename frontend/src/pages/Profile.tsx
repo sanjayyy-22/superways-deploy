@@ -26,6 +26,27 @@ export default function Profile() {
           </div>
         </div>
       </div>
+      <div className="card">
+        <div className="card-header">Repository access</div>
+        <div className="profile-body">
+          {user.has_repo_access ? (
+            <div>
+              <span className="badge running">Granted</span>
+              <div className="subtitle" style={{ marginTop: 8 }}>
+                superways-deploy can list your repositories and manage webhooks on repos you add.
+              </div>
+            </div>
+          ) : (
+            <div>
+              <span className="badge replaced">Not granted</span>
+              <div className="subtitle" style={{ margin: "8px 0 12px" }}>
+                Log in again to let superways-deploy list your repositories.
+              </div>
+              <a className="btn" href="/auth/github">Grant access</a>
+            </div>
+          )}
+        </div>
+      </div>
     </>
   );
 }
