@@ -36,3 +36,56 @@ export async function listRepos(token: string) {
       description: r.description,
     }));
 }
+
+function ghFetch(token: string, path: string, init: RequestInit = {}) {
+  return fetch(`${API}${path}`, {
+    ...init,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: "application/vnd.github+json",
+      "User-Agent": "superways-deploy",
+      ...(init.body ? { "Content-Type": "application/json" } : {}),
+    },
+  });
+}
+
+export async function getRepoById(token: string, id: number): Promise<GhRepo> {
+  const res = await ghFetch(token, `/repositories/${id}`);
+  if (!res.ok) throw new Error(`Could not access that repository (${res.status})`);
+  return (await res.json()) as GhRepo;
+}
+
+export async function upsertWebhook(
+  token: string,
+  fullName: string,
+  url: string,
+  secret: string
+): Promise<number> {
+  const desired = {
+    events: ["push"],
+    active: true,
+    config: { url, content_type: "json", secret },
+  };
+
+  // Reuse a hook that already points at our URL instead of failing with a 422
+  const listRes = await ghFetch(token, `/repos/${fullName}/hooks?per_page=100`);
+  if (!listRes.ok) throw new Error(`Could not list webhooks (${listRes.status}): ${await listRes.text()}`);
+  const hooks = (await listRes.json()) as { id: number; config?: { url?: string } }[];
+  const existing = hooks.find((h) => h.config?.url === url);
+
+  if (existing) {
+    const res = await ghFetch(token, `/repos/${fullName}/hooks/${existing.id}`, {
+      method: "PATCH",
+      body: JSON.stringify(desired),
+    });
+    if (!res.ok) throw new Error(`Could not update existing webhook (${res.status}): ${await res.text()}`);
+    return existing.id;
+  }
+
+  const res = await ghFetch(token, `/repos/${fullName}/hooks`, {
+    method: "POST",
+    body: JSON.stringify({ name: "web", ...desired }),
+  });
+  if (!res.ok) throw new Error(`Webhook creation failed (${res.status}): ${await res.text()}`);
+  return ((await res.json()) as { id: number }).id;
+}
