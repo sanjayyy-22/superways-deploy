@@ -169,3 +169,10 @@ export function getRestartCount(deploymentId: number): number {
 export function recordRestartAttempt(deploymentId: number): void {
   db.prepare(`INSERT INTO restart_attempts (deployment_id) VALUES (?)`).run(deploymentId);
 }
+
+export function getUserTokenEnc(userId: number): string | null {
+  const row = db
+    .prepare(`SELECT github_token_enc FROM users WHERE id = ?`)
+    .get(userId) as { github_token_enc: string | null } | undefined;
+  return row?.github_token_enc ?? null;
+}

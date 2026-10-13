@@ -8,12 +8,14 @@ import { getAllDeployments } from "./store/store.js";
 import { startHealthChecker } from "./health/health.js";
 import cors from "cors";
 import { authRouter, requireAuth } from "./api/auth.js";
+import { reposRouter } from "./api/repos.js";
 
 config();
 
 const app = express();
 app.use(cookieParser());
 app.use(authRouter);
+app.use(reposRouter);
 
 const port = process.env.PORT || 8080;
 const TARGET_BRANCH = process.env.TARGET_BRANCH || "main";
