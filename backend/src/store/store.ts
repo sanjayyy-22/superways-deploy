@@ -48,6 +48,18 @@ db.exec(`
   );
 `);
 
+function addColumnIfMissing(table: string, column: string, ddl: string) {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+  if (!cols.some((c) => c.name === column)) {
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
+  }
+}
+addColumnIfMissing("users", "github_token_enc", "TEXT");
+
+// never `SELECT users.*`: that would send the encrypted token to the browser
+const USER_COLUMNS = `users.id, users.github_id, users.login, users.name, users.email,
+  users.avatar_url, users.created_at, (users.github_token_enc IS NOT NULL) AS has_repo_access`;
+
 export interface User {
   id: number;
   github_id: number;
@@ -55,6 +67,7 @@ export interface User {
   name: string | null;
   email: string | null;
   avatar_url: string | null;
+  has_repo_access: number;
   created_at: string;
 }
 
@@ -64,15 +77,16 @@ export function upsertUser(u: {
   name: string | null;
   email: string | null;
   avatarUrl: string | null;
+  tokenEnc: string;
 }): User {
   db.prepare(`
-    INSERT INTO users (github_id, login, name, email, avatar_url)
-    VALUES (@githubId, @login, @name, @email, @avatarUrl)
+    INSERT INTO users (github_id, login, name, email, avatar_url, github_token_enc)
+    VALUES (@githubId, @login, @name, @email, @avatarUrl, @tokenEnc)
     ON CONFLICT(github_id) DO UPDATE SET
-      login = excluded.login, name = excluded.name,
-      email = excluded.email, avatar_url = excluded.avatar_url
+      login = excluded.login, name = excluded.name, email = excluded.email,
+      avatar_url = excluded.avatar_url, github_token_enc = excluded.github_token_enc
   `).run(u);
-  return db.prepare(`SELECT * FROM users WHERE github_id = ?`).get(u.githubId) as User;
+  return db.prepare(`SELECT ${USER_COLUMNS} FROM users WHERE github_id = ?`).get(u.githubId) as User;
 }
 
 export function createSession(userId: number, ttlMs: number): string {
@@ -84,7 +98,7 @@ export function createSession(userId: number, ttlMs: number): string {
 
 export function getUserBySession(sessionId: string): User | undefined {
   return db.prepare(`
-    SELECT users.* FROM sessions
+    SELECT ${USER_COLUMNS} FROM sessions
     JOIN users ON users.id = sessions.user_id
     WHERE sessions.id = ? AND sessions.expires_at > ?
   `).get(sessionId, new Date().toISOString()) as User | undefined;

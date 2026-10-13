@@ -3,6 +3,7 @@ import crypto from "crypto";
 import {
   upsertUser, createSession, getUserBySession, deleteSession, type User,
 } from "../store/store.js";
+import { encrypt } from "../crypto.js";
 
 declare module "express-serve-static-core" {
   interface Request { user?: User }
@@ -50,7 +51,7 @@ authRouter.get("/auth/github", (_req, res) => {
   const params = new URLSearchParams({
     client_id: env("GITHUB_OAUTH_CLIENT_ID"),
     redirect_uri: `${env("APP_URL")}/auth/github/callback`,
-    scope: "read:user user:email",
+    scope: "read:user user:email repo admin:repo_hook",
     state,
   });
   res.redirect(`https://github.com/login/oauth/authorize?${params}`);
@@ -108,13 +109,14 @@ authRouter.get("/auth/github/callback", async (req, res) => {
       }
     }
 
-    const user = upsertUser({
-      githubId: ghUser.id,
-      login: ghUser.login,
-      name: ghUser.name,
-      email,
-      avatarUrl: ghUser.avatar_url,
-    });
+const user = upsertUser({
+  githubId: ghUser.id,
+  login: ghUser.login,
+  name: ghUser.name,
+  email,
+  avatarUrl: ghUser.avatar_url,
+  tokenEnc: encrypt(tokenData.access_token),
+});
     const sessionId = createSession(user.id, SESSION_TTL_MS);
     res.cookie(SESSION_COOKIE, sessionId, cookieOptions(SESSION_TTL_MS));
     res.redirect(env("APP_URL"));
