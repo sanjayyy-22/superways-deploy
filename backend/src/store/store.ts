@@ -48,6 +48,21 @@ db.exec(`
   );
 `);
 
+db.exec(`
+  CREATE TABLE IF NOT EXISTS projects (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    github_repo_id INTEGER NOT NULL UNIQUE,
+    full_name TEXT NOT NULL,
+    slug TEXT NOT NULL UNIQUE,
+    clone_url TEXT NOT NULL,
+    branch TEXT NOT NULL,
+    webhook_id INTEGER,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (user_id) REFERENCES users(id)
+  )
+`);
+
 function addColumnIfMissing(table: string, column: string, ddl: string) {
   const cols = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
   if (!cols.some((c) => c.name === column)) {
@@ -175,4 +190,40 @@ export function getUserTokenEnc(userId: number): string | null {
     .prepare(`SELECT github_token_enc FROM users WHERE id = ?`)
     .get(userId) as { github_token_enc: string | null } | undefined;
   return row?.github_token_enc ?? null;
+}
+
+export interface Project {
+  id: number;
+  user_id: number;
+  github_repo_id: number;
+  full_name: string;
+  slug: string;
+  clone_url: string;
+  branch: string;
+  webhook_id: number | null;
+  created_at: string;
+}
+
+export function createProject(p: {
+  userId: number;
+  githubRepoId: number;
+  fullName: string;
+  slug: string;
+  cloneUrl: string;
+  branch: string;
+  webhookId: number;
+}): Project {
+  const info = db.prepare(`
+    INSERT INTO projects (user_id, github_repo_id, full_name, slug, clone_url, branch, webhook_id)
+    VALUES (@userId, @githubRepoId, @fullName, @slug, @cloneUrl, @branch, @webhookId)
+  `).run(p);
+  return db.prepare(`SELECT * FROM projects WHERE id = ?`).get(Number(info.lastInsertRowid)) as Project;
+}
+
+export function getProjectByRepoId(githubRepoId: number): Project | undefined {
+  return db.prepare(`SELECT * FROM projects WHERE github_repo_id = ?`).get(githubRepoId) as Project | undefined;
+}
+
+export function getProjectsByUser(userId: number): Project[] {
+  return db.prepare(`SELECT * FROM projects WHERE user_id = ? ORDER BY created_at DESC`).all(userId) as Project[];
 }

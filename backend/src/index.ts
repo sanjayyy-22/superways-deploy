@@ -9,6 +9,7 @@ import { startHealthChecker } from "./health/health.js";
 import cors from "cors";
 import { authRouter, requireAuth } from "./api/auth.js";
 import { reposRouter } from "./api/repos.js";
+import { projectsRouter } from "./api/projects.js";
 
 config();
 
@@ -16,6 +17,7 @@ const app = express();
 app.use(cookieParser());
 app.use(authRouter);
 app.use(reposRouter);
+app.use(projectsRouter);
 
 const port = process.env.PORT || 8080;
 const TARGET_BRANCH = process.env.TARGET_BRANCH || "main";
