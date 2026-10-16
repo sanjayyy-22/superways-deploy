@@ -4,7 +4,7 @@ import { config } from "dotenv";
 import cookieParser from "cookie-parser";
 import { buildQueue } from "./worker/queue.js";
 import { streamLogsHandler } from "./api/log.js";
-import { getAllDeployments } from "./store/store.js";
+import { getAllDeployments, getProjectByRepoId } from "./store/store.js";
 import { startHealthChecker } from "./health/health.js";
 import cors from "cors";
 import { authRouter, requireAuth } from "./api/auth.js";
@@ -32,7 +32,11 @@ const webhooks = new Webhooks({
 });
 
 app.post("/webhook", express.raw({ type: "application/json" }), async (req, res) => {
-  const signature = req.headers["x-hub-signature-256"] as string;
+  const signature = req.headers["x-hub-signature-256"] as string | undefined;
+  if (!signature || !Buffer.isBuffer(req.body)) {
+    res.status(415).send("Webhook must be sent as application/json with a signature");
+    return;
+  }
   const body = req.body.toString();
 
   if (!(await webhooks.verify(body, signature))) {
@@ -40,32 +44,39 @@ app.post("/webhook", express.raw({ type: "application/json" }), async (req, res)
     return;
   }
 
-  const eventType = req.headers["x-github-event"] as string;
-  if(eventType !== "push"){
-      res.status(200).send("Event type not handled");
-      return;
-  } 
+  if (req.headers["x-github-event"] !== "push") {
+    res.status(200).send("Event type not handled");
+    return;
+  }
 
   const payload = JSON.parse(body);
-  const branch = payload.ref.split("/").pop();
 
-  if(branch != TARGET_BRANCH){
+  const project = getProjectByRepoId(payload.repository.id);
+  if (!project) {
+    res.status(200).send("Repository not registered");
+    return;
+  }
+  if (payload.deleted) {
+    res.status(200).send("Branch deletion ignored");
+    return;
+  }
+
+  const branch = String(payload.ref).replace("refs/heads/", "");
+  if (branch !== project.branch) {
     res.status(200).send("Branch not handled");
     return;
   }
 
-  const repoUrl = payload.repository.clone_url;
   const commitSha = payload.after;
-  const repoName = payload.repository.name;
+  await buildQueue.add("build", {
+    projectId: project.id,
+    repoUrl: project.clone_url,
+    branch,
+    commitSha,
+    repoName: project.slug,
+  });
 
-  console.log(`Push verified: ${repoName}@${commitSha} on ${branch}`);
-  await buildQueue.add("build", { repoUrl, branch, commitSha, repoName });
-  
-  console.log(`Build job added to queue for ${repoName}@${commitSha} on ${branch}`);
-  
-
-
-  console.log("Verified successfully");
+  console.log(`Push verified: ${project.full_name}@${commitSha} on ${branch}`);
   res.status(200).send("OK");
 });
 

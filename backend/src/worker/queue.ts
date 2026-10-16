@@ -13,4 +13,5 @@ export interface BuildJobData {
     commitSha: string;
     repoName: string;
     branch: string;
+    projectId: number;
 }

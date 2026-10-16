@@ -133,6 +133,7 @@ export interface Deployment {
   container_name: string;
   host_port: number;
   status: string;
+  project_id: number | null;
   created_at: string;
 }
 
@@ -143,10 +144,13 @@ export function recordDeployment(data: {
   containerId: string;
   containerName: string;
   hostPort: number;
+  projectId: number;
 }): void {
   db.prepare(`
-    INSERT INTO deployments (repo_name, commit_sha, image_tag, container_id, container_name, host_port, status)
-    VALUES (@repoName, @commitSha, @imageTag, @containerId, @containerName, @hostPort, 'running')
+    INSERT INTO deployments
+      (repo_name, commit_sha, image_tag, container_id, container_name, host_port, status, project_id)
+    VALUES
+      (@repoName, @commitSha, @imageTag, @containerId, @containerName, @hostPort, 'running', @projectId)
   `).run(data);
 }
 
@@ -226,4 +230,8 @@ export function getProjectByRepoId(githubRepoId: number): Project | undefined {
 
 export function getProjectsByUser(userId: number): Project[] {
   return db.prepare(`SELECT * FROM projects WHERE user_id = ? ORDER BY created_at DESC`).all(userId) as Project[];
+}
+
+export function getProject(id: number): Project | undefined {
+  return db.prepare(`SELECT * FROM projects WHERE id = ?`).get(id) as Project | undefined;
 }
