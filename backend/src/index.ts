@@ -4,7 +4,7 @@ import { config } from "dotenv";
 import cookieParser from "cookie-parser";
 import { buildQueue } from "./worker/queue.js";
 import { streamLogsHandler } from "./api/log.js";
-import { getAllDeployments, getProjectByRepoId } from "./store/store.js";
+import { getAllDeployments, getDeploymentsByUser, getProjectByRepoId } from "./store/store.js";
 import { startHealthChecker } from "./health/health.js";
 import cors from "cors";
 import { authRouter, requireAuth } from "./api/auth.js";
@@ -81,9 +81,8 @@ app.post("/webhook", express.raw({ type: "application/json" }), async (req, res)
 });
 
 app.get("/api/deployments", requireAuth, (req, res) => {
-  res.json(getAllDeployments());
+  res.json(getDeploymentsByUser(req.user!.id));
 });
-
 
 
 const httpServer = app.listen(port, () => {

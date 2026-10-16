@@ -1,6 +1,6 @@
 import { Request, Response } from "express";
 import Docker from "dockerode";
-import { getLatestDeployment } from "../store/store.js";
+import { getLatestDeployment, getProject } from "../store/store.js";
 
 const docker = new Docker();
 
@@ -14,6 +14,13 @@ export async function streamLogsHandler(req: Request, res: Response) {
 
   const deployment = getLatestDeployment(repoName);
   if (!deployment) {
+    res.status(404).json({ error: `No deployment found for repo ${repoName}` });
+    return;
+  }
+
+  const project = deployment.project_id ? getProject(deployment.project_id) : undefined;
+  if (!project || project.user_id !== req.user?.id) {
+    // same message as "not found" so we don't reveal that someone else's deployment exists
     res.status(404).json({ error: `No deployment found for repo ${repoName}` });
     return;
   }

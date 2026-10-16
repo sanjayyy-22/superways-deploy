@@ -235,3 +235,12 @@ export function getProjectsByUser(userId: number): Project[] {
 export function getProject(id: number): Project | undefined {
   return db.prepare(`SELECT * FROM projects WHERE id = ?`).get(id) as Project | undefined;
 }
+
+export function getDeploymentsByUser(userId: number): Deployment[] {
+  return db.prepare(`
+    SELECT d.* FROM deployments d
+    JOIN projects p ON p.id = d.project_id
+    WHERE p.user_id = ?
+    ORDER BY d.id DESC
+  `).all(userId) as Deployment[];
+}
