@@ -7,7 +7,7 @@ export interface RunResult{
     hostPort: number;
 }
 
-async function removeExistingContainer(containerName: string, jobId: string | number){
+export async function removeExistingContainer(containerName: string, jobId: string | number){
     const existing = docker.getContainer(containerName);
     try{
         const info = await existing.inspect();

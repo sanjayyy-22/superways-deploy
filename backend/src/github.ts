@@ -89,3 +89,10 @@ export async function upsertWebhook(
   if (!res.ok) throw new Error(`Webhook creation failed (${res.status}): ${await res.text()}`);
   return ((await res.json()) as { id: number }).id;
 }
+
+export async function deleteWebhook(token: string, fullName: string, hookId: number): Promise<void> {
+  const res = await ghFetch(token, `/repos/${fullName}/hooks/${hookId}`, { method: "DELETE" });
+  if (!res.ok && res.status !== 404) {
+    throw new Error(`Webhook deletion failed (${res.status}): ${await res.text()}`);
+  }
+}

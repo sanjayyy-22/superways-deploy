@@ -3,12 +3,11 @@ import { requireAuth } from "./auth.js";
 import { env } from "../env.js";
 import { decrypt } from "../crypto.js";
 import {
-  getUserTokenEnc,
-  createProject,
-  getProjectByRepoId,
-  getProjectsByUser,
+  getUserTokenEnc, createProject, getProjectByRepoId, getProjectsByUser,
+  getProject, deleteProject, markProjectDeploymentsStopped,
 } from "../store/store.js";
-import { getRepoById, upsertWebhook } from "../github.js";
+import { getRepoById, upsertWebhook, deleteWebhook } from "../github.js";   // deleteWebhook is new
+import { removeExistingContainer } from "../deploy/deploy.js"; 
 
 export const projectsRouter = Router();
 
@@ -68,4 +67,36 @@ projectsRouter.post("/api/projects", requireAuth, express.json(), async (req, re
     console.error("[projects] add failed:", err.message);
     res.status(502).json({ error: err.message });
   }
+});
+
+projectsRouter.delete("/api/projects/:id", requireAuth, async (req, res) => {
+  const project = getProject(Number(req.params.id));
+  // someone else's project gets the same 404 as a missing one
+  if (!project || project.user_id !== req.user!.id) {
+    res.status(404).json({ error: "Project not found" });
+    return;
+  }
+
+  // 1. mark stopped first, so the health checker doesn't "restart" the container we're about to remove
+  markProjectDeploymentsStopped(project.id);
+
+  // 2. best-effort webhook removal; report the outcome instead of failing the whole request
+  let webhookRemoved = false;
+  const enc = getUserTokenEnc(req.user!.id);
+  if (enc && project.webhook_id) {
+    try {
+      await deleteWebhook(decrypt(enc), project.full_name, project.webhook_id);
+      webhookRemoved = true;
+    } catch (err: any) {
+      console.warn("[projects] webhook delete failed:", err.message);
+    }
+  }
+
+  // 3. stop and remove the container
+  await removeExistingContainer(`krane-${project.slug}`, `remove-${project.id}`);
+
+  // 4. finally delete the project row (deployment history stays, now marked stopped)
+  deleteProject(project.id);
+
+  res.json({ ok: true, webhookRemoved });
 });

@@ -244,3 +244,11 @@ export function getDeploymentsByUser(userId: number): Deployment[] {
     ORDER BY d.id DESC
   `).all(userId) as Deployment[];
 }
+
+export function deleteProject(id: number): void {
+  db.prepare(`DELETE FROM projects WHERE id = ?`).run(id);
+}
+
+export function markProjectDeploymentsStopped(projectId: number): void {
+  db.prepare(`UPDATE deployments SET status = 'stopped' WHERE project_id = ? AND status = 'running'`).run(projectId);
+}
