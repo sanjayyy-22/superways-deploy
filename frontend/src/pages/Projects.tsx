@@ -12,6 +12,8 @@ interface Project {
 export default function Projects() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
+  const [removing, setRemoving] = useState<number | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     fetch("/api/projects")
@@ -19,6 +21,26 @@ export default function Projects() {
       .then(setProjects)
       .finally(() => setLoading(false));
   }, []);
+
+  async function removeProject(p: Project) {
+    if (!window.confirm(`Remove ${p.full_name}? This stops its running container and deletes its webhook.`)) return;
+
+    setRemoving(p.id);
+    setNotice(null);
+    try {
+      const res = await fetch(`/api/projects/${p.id}`, { method: "DELETE" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? `Request failed (${res.status})`);
+      setProjects((prev) => prev.filter((x) => x.id !== p.id));
+      if (!data.webhookRemoved) {
+        setNotice(`${p.full_name} was removed, but its webhook could not be deleted. Remove it in the repo's Settings → Webhooks.`);
+      }
+    } catch (err: any) {
+      setNotice(err.message);
+    } finally {
+      setRemoving(null);
+    }
+  }
 
   return (
     <>
@@ -32,6 +54,7 @@ export default function Projects() {
 
       <div className="card">
         <div className="card-header">Connected repositories</div>
+        {notice && <div className="inline-error">{notice}</div>}
         {loading ? (
           <div className="empty-state">Loading…</div>
         ) : projects.length === 0 ? (
@@ -44,6 +67,7 @@ export default function Projects() {
                 <th>Deploys from</th>
                 <th>Slug</th>
                 <th>Added</th>
+                <th></th>
               </tr>
             </thead>
             <tbody>
@@ -53,6 +77,15 @@ export default function Projects() {
                   <td><span className="commit-sha">{p.branch}</span></td>
                   <td>{p.slug}</td>
                   <td>{new Date(p.created_at.replace(" ", "T") + "Z").toLocaleDateString()}</td>
+                  <td>
+                    <button
+                      className="btn danger"
+                      disabled={removing !== null}
+                      onClick={() => removeProject(p)}
+                    >
+                      {removing === p.id ? "Removing…" : "Remove"}
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
