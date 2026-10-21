@@ -14,13 +14,30 @@ export default function Projects() {
   const [loading, setLoading] = useState(true);
   const [removing, setRemoving] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-
+  const [deploying, setDeploying] = useState<number | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
   useEffect(() => {
     fetch("/api/projects")
       .then((res) => (res.ok ? res.json() : []))
       .then(setProjects)
       .finally(() => setLoading(false));
   }, []);
+
+  async function deployNow(p: Project) {
+    setDeploying(p.id);
+    setNotice(null);
+    setInfo(null);
+    try {
+      const res = await fetch(`/api/projects/${p.id}/deploy`, { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? `Request failed (${res.status})`);
+      setInfo(`Deploy queued for ${p.full_name} at ${String(data.commitSha).slice(0, 7)}. It will show up on the Deployments page when the build finishes.`);
+    } catch (err: any) {
+      setNotice(err.message);
+    } finally {
+      setDeploying(null);
+    }
+  }
 
   async function removeProject(p: Project) {
     if (!window.confirm(`Remove ${p.full_name}? This stops its running container and deletes its webhook.`)) return;
@@ -55,6 +72,7 @@ export default function Projects() {
       <div className="card">
         <div className="card-header">Connected repositories</div>
         {notice && <div className="inline-error">{notice}</div>}
+        {info && <div className="inline-info">{info}</div>}
         {loading ? (
           <div className="empty-state">Loading…</div>
         ) : projects.length === 0 ? (
@@ -78,13 +96,14 @@ export default function Projects() {
                   <td>{p.slug}</td>
                   <td>{new Date(p.created_at.replace(" ", "T") + "Z").toLocaleDateString()}</td>
                   <td>
-                    <button
-                      className="btn danger"
-                      disabled={removing !== null}
-                      onClick={() => removeProject(p)}
-                    >
-                      {removing === p.id ? "Removing…" : "Remove"}
-                    </button>
+                    <div className="actions">
+                      <button className="btn" disabled={deploying !== null || removing !== null} onClick={() => deployNow(p)}>
+                        {deploying === p.id ? "Queuing…" : "Deploy now"}
+                      </button>
+                      <button className="btn danger" disabled={removing !== null || deploying !== null} onClick={() => removeProject(p)}>
+                        {removing === p.id ? "Removing…" : "Remove"}
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}

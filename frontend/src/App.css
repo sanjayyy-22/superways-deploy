@@ -237,3 +237,5 @@ tr:hover td {
 .btn.danger:hover { background: #f85149; }
 .badge.stopped { background: rgba(139, 148, 158, 0.15); color: #8b949e; }
 .badge.stopped::before { background: #8b949e; }
+.actions { display: flex; gap: 8px; }
+.inline-info { padding: 10px 18px; color: #3fb950; font-size: 0.85rem; border-bottom: 1px solid #30363d; }
