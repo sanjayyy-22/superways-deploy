@@ -96,3 +96,11 @@ export async function deleteWebhook(token: string, fullName: string, hookId: num
     throw new Error(`Webhook deletion failed (${res.status}): ${await res.text()}`);
   }
 }
+
+export async function getBranchHeadSha(token: string, fullName: string, branch: string): Promise<string> {
+  // encode each path segment but keep the slashes, so branches like feature/x work
+  const ref = branch.split("/").map(encodeURIComponent).join("/");
+  const res = await ghFetch(token, `/repos/${fullName}/commits/${ref}`);
+  if (!res.ok) throw new Error(`Could not read branch "${branch}" (${res.status}): ${await res.text()}`);
+  return ((await res.json()) as { sha: string }).sha;
+}

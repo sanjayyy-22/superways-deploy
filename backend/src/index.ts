@@ -10,6 +10,7 @@ import cors from "cors";
 import { authRouter, requireAuth } from "./api/auth.js";
 import { reposRouter } from "./api/repos.js";
 import { projectsRouter } from "./api/projects.js";
+import { deployActionsRouter } from "./api/deploy-action.js";
 
 config();
 
@@ -18,6 +19,7 @@ app.use(cookieParser());
 app.use(authRouter);
 app.use(reposRouter);
 app.use(projectsRouter);
+app.use(deployActionsRouter);
 
 const port = process.env.PORT || 8080;
 const TARGET_BRANCH = process.env.TARGET_BRANCH || "main";
