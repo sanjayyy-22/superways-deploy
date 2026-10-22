@@ -21,6 +21,18 @@ db.exec(`
   )
 `);
 
+db.exec(`
+  CREATE TABLE IF NOT EXISTS env_vars (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_id INTEGER NOT NULL,
+    key TEXT NOT NULL,
+    value_enc TEXT NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (project_id, key),
+    FOREIGN KEY (project_id) REFERENCES projects(id)
+  )
+`);
+
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS restart_attempts (
@@ -250,9 +262,26 @@ export function getDeployment(id: number): Deployment | undefined {
 }
 
 export function deleteProject(id: number): void {
+  db.prepare(`DELETE FROM env_vars WHERE project_id = ?`).run(id);
   db.prepare(`DELETE FROM projects WHERE id = ?`).run(id);
 }
 
 export function markProjectDeploymentsStopped(projectId: number): void {
   db.prepare(`UPDATE deployments SET status = 'stopped' WHERE project_id = ? AND status = 'running'`).run(projectId);
+}
+
+export function listEnvKeys(projectId: number): { key: string; updated_at: string }[] {
+  return db.prepare(`SELECT key, updated_at FROM env_vars WHERE project_id = ? ORDER BY key`)
+    .all(projectId) as { key: string; updated_at: string }[];
+}
+
+export function setEnvVar(projectId: number, key: string, valueEnc: string): void {
+  db.prepare(`
+    INSERT INTO env_vars (project_id, key, value_enc) VALUES (?, ?, ?)
+    ON CONFLICT(project_id, key) DO UPDATE SET value_enc = excluded.value_enc, updated_at = datetime('now')
+  `).run(projectId, key, valueEnc);
+}
+
+export function deleteEnvVar(projectId: number, key: string): boolean {
+  return db.prepare(`DELETE FROM env_vars WHERE project_id = ? AND key = ?`).run(projectId, key).changes > 0;
 }
