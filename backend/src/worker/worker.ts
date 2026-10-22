@@ -2,7 +2,7 @@ import { Worker, Job } from "bullmq";
 import { simpleGit } from "simple-git";
 import path from "path";
 import fs from "fs/promises";
-import type { BuildJobData } from "./queue.js";
+import type { BuildJobData, RollbackJobData } from "./queue.js";
 import { detectRuntime } from "../detector/detector.js";
 import { buildDockerImage } from "../builder/builder.js";
 import { runContainer } from "../deploy/deploy.js";
@@ -11,6 +11,7 @@ import dotenv from "dotenv";
 import { runExclusive } from "./mutex.js";
 import { decrypt } from "../crypto.js";
 import "dotenv/config";
+import { rollbackDeployment } from "./rollback.js";
 dotenv.config();
 
 const connection = {
@@ -78,6 +79,9 @@ const worker = new Worker<BuildJobData>(
   "buildQueue",
   async (job) => {
     return runExclusive(job.data.repoName, async () => {
+      if (job.name === "rollback") {
+        return rollbackDeployment(job as unknown as Job<RollbackJobData>);
+      }
       console.log(`[${job.id}] Starting job for ${job.data.repoName}`);
       const clonedPath = await cloneRepo(job);
 

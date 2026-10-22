@@ -245,6 +245,10 @@ export function getDeploymentsByUser(userId: number): Deployment[] {
   `).all(userId) as Deployment[];
 }
 
+export function getDeployment(id: number): Deployment | undefined {
+  return db.prepare(`SELECT * FROM deployments WHERE id = ?`).get(id) as Deployment | undefined;
+}
+
 export function deleteProject(id: number): void {
   db.prepare(`DELETE FROM projects WHERE id = ?`).run(id);
 }

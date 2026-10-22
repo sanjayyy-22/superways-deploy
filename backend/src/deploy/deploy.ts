@@ -30,6 +30,7 @@ export async function runContainer(imageTag: string, repoName:string, jobId: str
     await removeExistingContainer(containerName, jobId);
 
     const container = await docker.createContainer({
+        name: containerName,
         Image: imageTag,
         ExposedPorts:{"8080/tcp":{}},
         HostConfig:{

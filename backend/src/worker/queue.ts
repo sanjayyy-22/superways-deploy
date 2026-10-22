@@ -15,3 +15,9 @@ export interface BuildJobData {
     branch: string;
     projectId: number;
 }
+
+export interface RollbackJobData {
+  projectId: number;
+  deploymentId: number;
+  repoName: string;
+}
