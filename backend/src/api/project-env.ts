@@ -37,6 +37,10 @@ projectEnvRouter.put("/api/projects/:id/env", requireAuth, express.json(), (req,
     res.status(400).json({ error: "Key must start with a letter or underscore and contain only letters, digits and underscores" });
     return;
   }
+  if (key === "PORT") {
+  res.status(400).json({ error: "PORT is set by superways-deploy and can't be overridden" });
+  return;
+}
   if (typeof value !== "string" || value.includes("\0") || Buffer.byteLength(value) > MAX_VALUE_BYTES) {
     res.status(400).json({ error: "Value must be text under 8 KB" });
     return;

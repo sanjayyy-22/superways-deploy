@@ -285,3 +285,12 @@ export function setEnvVar(projectId: number, key: string, valueEnc: string): voi
 export function deleteEnvVar(projectId: number, key: string): boolean {
   return db.prepare(`DELETE FROM env_vars WHERE project_id = ? AND key = ?`).run(projectId, key).changes > 0;
 }
+
+export function getProjectBySlug(slug: string): Project | undefined {
+  return db.prepare(`SELECT * FROM projects WHERE slug = ?`).get(slug) as Project | undefined;
+}
+
+export function getEnvVarsEnc(projectId: number): { key: string; value_enc: string }[] {
+  return db.prepare(`SELECT key, value_enc FROM env_vars WHERE project_id = ? ORDER BY key`)
+    .all(projectId) as { key: string; value_enc: string }[];
+}

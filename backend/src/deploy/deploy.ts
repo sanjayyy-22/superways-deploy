@@ -1,4 +1,6 @@
 import Docker from "dockerode";
+import { decrypt } from "../crypto.js";
+import { getProjectBySlug, getEnvVarsEnc } from "../store/store.js";
 
 const docker = new Docker();
 
@@ -24,6 +26,24 @@ export async function removeExistingContainer(containerName: string, jobId: stri
     }
 }
 
+function loadEnv(repoName: string): string[] {
+  const project = getProjectBySlug(repoName);
+  const vars = project ? getEnvVarsEnc(project.id) : [];
+
+  const env = vars
+    .filter((v) => v.key !== "PORT") // PORT is reserved; the container port mapping depends on it
+    .map((v) => {
+      try {
+        return `${v.key}=${decrypt(v.value_enc)}`;
+      } catch {
+        throw new Error(`Could not decrypt environment variable ${v.key}. Set it again in the project settings.`);
+      }
+    });
+
+  env.push("PORT=8080");
+  return env;
+}
+
 export async function runContainer(imageTag: string, repoName:string, jobId: string): Promise<RunResult>{
     
     const containerName = `krane-${repoName}`;
@@ -32,6 +52,7 @@ export async function runContainer(imageTag: string, repoName:string, jobId: str
     const container = await docker.createContainer({
         name: containerName,
         Image: imageTag,
+        Env: loadEnv(repoName), 
         ExposedPorts:{"8080/tcp":{}},
         HostConfig:{
             PortBindings:{"8080/tcp":[{HostPort:"0"}]}
