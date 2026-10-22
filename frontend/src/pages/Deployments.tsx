@@ -14,6 +14,8 @@ function Deployments() {
   const [logs, setLogs] = useState<string>("");
   const [activeRepo, setActiveRepo] = useState<string | null>(null);
   const [connected, setConnected] = useState(false);
+  const [rollingBack, setRollingBack] = useState<number | null>(null);
+  const [notice, setNotice] = useState<{ text: string; ok: boolean } | null>(null);
   const esRef = useRef<EventSource | null>(null);
   const logsEndRef = useRef<HTMLDivElement>(null);
 
@@ -30,6 +32,23 @@ function Deployments() {
   useEffect(() => {
     logsEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [logs]);
+
+  async function rollback(d: Deployment) {
+    if (!window.confirm(`Roll back ${d.repo_name} to commit ${d.commit_sha.slice(0, 7)}? The live deployment will be replaced.`)) return;
+
+    setRollingBack(d.id);
+    setNotice(null);
+    try {
+      const res = await fetch(`/api/deployments/${d.id}/rollback`, { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? `Request failed (${res.status})`);
+      setNotice({ ok: true, text: `Rollback to ${d.commit_sha.slice(0, 7)} queued. The new deployment will appear here in a few seconds.` });
+    } catch (err: any) {
+      setNotice({ ok: false, text: err.message });
+    } finally {
+      setRollingBack(null);
+    }
+  }
 
   function streamLogs(repoName: string) {
     esRef.current?.close();
@@ -72,6 +91,7 @@ function Deployments() {
 
       <div className="card">
         <div className="card-header">All Deployments</div>
+        {notice && <div className={notice.ok ? "inline-info" : "inline-error"}>{notice.text}</div>}
         {deployments.length === 0 ? (
           <div className="empty-state">No deployments yet — push to your repo to get started.</div>
         ) : (
@@ -95,14 +115,25 @@ function Deployments() {
                   <td><span className={`badge ${d.status}`}>{d.status}</span></td>
                   <td>{formatDate(d.created_at)}</td>
                   <td>
-                    {d.status === "running" && (
-                      <button
-                        className={`btn ${activeRepo === d.repo_name ? "active" : ""}`}
-                        onClick={() => streamLogs(d.repo_name)}
-                      >
-                        {activeRepo === d.repo_name ? "Streaming" : "View Logs"}
-                      </button>
-                    )}
+                    <div className="actions">
+                      {d.status === "running" && (
+                        <button
+                          className={`btn ${activeRepo === d.repo_name ? "active" : ""}`}
+                          onClick={() => streamLogs(d.repo_name)}
+                        >
+                          {activeRepo === d.repo_name ? "Streaming" : "View Logs"}
+                        </button>
+                      )}
+                      {d.status === "replaced" && (
+                        <button
+                          className="btn secondary"
+                          disabled={rollingBack !== null}
+                          onClick={() => rollback(d)}
+                        >
+                          {rollingBack === d.id ? "Queuing…" : "Rollback"}
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}
