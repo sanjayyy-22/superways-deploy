@@ -79,7 +79,7 @@ const worker = new Worker<BuildJobData>(
   "buildQueue",
   async (job) => {
     return runExclusive(job.data.repoName, async () => {
-      if (job.name === "rollback") {
+    if (job.name === "rollback") {
         return rollbackDeployment(job as unknown as Job<RollbackJobData>);
       }
       console.log(`[${job.id}] Starting job for ${job.data.repoName}`);
