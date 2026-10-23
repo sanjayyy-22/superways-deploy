@@ -97,6 +97,7 @@ export default function Projects() {
                   <td>{new Date(p.created_at.replace(" ", "T") + "Z").toLocaleDateString()}</td>
                   <td>
                     <div className="actions">
+                      <Link className="btn secondary" to={`/projects/${p.id}/settings`}>Settings</Link>
                       <button className="btn" disabled={deploying !== null || removing !== null} onClick={() => deployNow(p)}>
                         {deploying === p.id ? "Queuing…" : "Deploy now"}
                       </button>
