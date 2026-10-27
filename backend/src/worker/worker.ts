@@ -12,6 +12,7 @@ import { runExclusive } from "./mutex.js";
 import { decrypt } from "../crypto.js";
 import "dotenv/config";
 import { rollbackDeployment } from "./rollback.js";
+import { createBuildLogger } from "./build-log.js";
 dotenv.config();
 
 const connection = {
@@ -84,33 +85,36 @@ const worker = new Worker<BuildJobData>(
       ? getDeployment(raw.deploymentId)?.commit_sha ?? "unknown"
       : raw.commitSha;
 
-    // one row per job, created before waiting for the per-repo lock, so "queued" is visible
     const buildId = createBuild({
       projectId: raw.projectId,
       jobId: String(job.id),
       commitSha,
       source: isRollback ? "rollback" : raw.source ?? "push",
     });
+    const log = createBuildLogger(buildId, job.id!);
 
     try {
       const result = await runExclusive(job.data.repoName, async () => {
         if (isRollback) {
-          return rollbackDeployment(job as unknown as Job<RollbackJobData>, buildId);
+          return rollbackDeployment(job as unknown as Job<RollbackJobData>, buildId, log);
         }
 
         setBuildStatus(buildId, "cloning");
-        console.log(`[${job.id}] Starting job for ${job.data.repoName}`);
+        log(`Cloning ${job.data.repoUrl} (${job.data.branch})`);
         const clonedPath = await cloneRepo(job);
+        log("Clone complete");
 
         const detection = await detectRuntime(clonedPath);
-        console.log(`[${job.id}] Detected runtime: ${detection.runtime}`);
+        log(`Detected runtime: ${detection.runtime}`);
 
         setBuildStatus(buildId, "building");
         const imageTag = `krane/${job.data.repoName}:${job.data.commitSha.slice(0, 7)}`;
-        await buildDockerImage(clonedPath, detection, imageTag, job.id!);
+        await buildDockerImage(clonedPath, detection, imageTag, log);
 
         setBuildStatus(buildId, "starting");
+        log("Starting container");
         const { containerId, hostPort } = await runContainer(imageTag, job.data.repoName, job.id!);
+        log(`Container started on port ${hostPort}`);
 
         markPreviousDeploymentsReplaced(job.data.repoName);
         const deploymentId = recordDeployment({
@@ -129,7 +133,9 @@ const worker = new Worker<BuildJobData>(
       finishBuild(buildId, { status: "live", deploymentId: result.deploymentId });
       return result;
     } catch (err: any) {
-      finishBuild(buildId, { status: "failed", error: String(err.message).slice(0, 1000) });
+      const message = String(err.message).slice(0, 1000);
+      log(`Build failed: ${message}`);
+      finishBuild(buildId, { status: "failed", error: message });
       throw err; // BullMQ still records the failure too
     }
   },

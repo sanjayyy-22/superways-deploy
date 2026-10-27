@@ -8,7 +8,11 @@ import type { RollbackJobData } from "./queue.js";
 
 const docker = new Docker();
 
-export async function rollbackDeployment(job: Job<RollbackJobData>, buildId: number) {
+export async function rollbackDeployment(
+  job: Job<RollbackJobData>,
+  buildId: number,
+  log: (text: string) => void
+) {
   const { projectId, deploymentId, repoName } = job.data;
 
   const target = getDeployment(deploymentId);
@@ -22,7 +26,7 @@ export async function rollbackDeployment(job: Job<RollbackJobData>, buildId: num
     throw new Error(`Image ${target.image_tag} no longer exists, so this deployment can't be rolled back`);
   }
 
-  console.log(`[${job.id}] Rolling back ${repoName} to ${target.commit_sha.slice(0, 7)}`);
+  log(`Rolling back to ${target.commit_sha.slice(0, 7)} using existing image ${target.image_tag}`);
   setBuildStatus(buildId, "starting");
   const { containerId, hostPort } = await runContainer(target.image_tag, repoName, job.id!);
 
@@ -37,6 +41,6 @@ export async function rollbackDeployment(job: Job<RollbackJobData>, buildId: num
     projectId,
   });
 
-  console.log(`[${job.id}] Rollback complete: ${repoName} now on port ${hostPort}`);
+  log(`Rollback complete: now on port ${hostPort}`);
   return { deploymentId: newDeploymentId, containerId, hostPort };
 }

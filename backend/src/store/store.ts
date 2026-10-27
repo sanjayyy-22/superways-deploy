@@ -375,3 +375,17 @@ export function getRestartCount(deploymentId: number): number {
   `).get(deploymentId) as { count: number };
   return row.count;
 }
+
+export function appendBuildLog(buildId: number, seq: number, text: string): void {
+  db.prepare(`INSERT INTO build_logs (build_id, seq, text) VALUES (?, ?, ?)`).run(buildId, seq, text);
+}
+
+export function getBuildLog(buildId: number): string {
+  const rows = db.prepare(`SELECT text FROM build_logs WHERE build_id = ? ORDER BY seq`)
+    .all(buildId) as { text: string }[];
+  return rows.map((r) => r.text).join("");
+}
+
+export function getBuild(id: number): Build | undefined {
+  return db.prepare(`SELECT * FROM builds WHERE id = ?`).get(id) as Build | undefined;
+}
