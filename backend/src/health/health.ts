@@ -1,5 +1,11 @@
 import Docker from "dockerode";
-import { getAllDeployments, markDeploymentFailed, getRestartCount, recordRestartAttempt } from "../store/store.js";
+import {
+  getAllDeployments,
+  markDeploymentFailed,
+  getRestartCount,
+  recordRestartAttempt,
+  updateDeploymentContainer,
+} from "../store/store.js";
 import { runContainer } from "../deploy/deploy.js";
 
 const docker = new Docker();
@@ -8,26 +14,21 @@ const MAX_RESTART_ATTEMPTS = 3;
 
 async function isContainerHealthy(containerId: string): Promise<boolean> {
   try {
-    const container = docker.getContainer(containerId);
-    const info = await container.inspect();
+    const info = await docker.getContainer(containerId).inspect();
     return info.State.Running;
-  } catch (err: any) {
-    // 404 means the container doesn't exist at all anymore
-    return false;
+  } catch {
+    return false; // 404: the container no longer exists
   }
 }
 
 async function checkDeployment(deployment: ReturnType<typeof getAllDeployments>[number]) {
-  const healthy = await isContainerHealthy(deployment.container_id);
-
-  if (healthy) return;
+  if (await isContainerHealthy(deployment.container_id)) return;
 
   console.warn(`[health] ${deployment.repo_name} (container ${deployment.container_id.slice(0, 12)}) is down`);
 
   const attempts = getRestartCount(deployment.id);
-
   if (attempts >= MAX_RESTART_ATTEMPTS) {
-    console.error(`[health] ${deployment.repo_name} exceeded max restart attempts — marking failed`);
+    console.error(`[health] ${deployment.repo_name} exceeded max restart attempts, marking failed`);
     markDeploymentFailed(deployment.id);
     return;
   }
@@ -36,8 +37,14 @@ async function checkDeployment(deployment: ReturnType<typeof getAllDeployments>[
   recordRestartAttempt(deployment.id);
 
   try {
-    await runContainer(deployment.image_tag, deployment.repo_name, `health-restart-${deployment.id}`);
-    console.log(`[health] Restarted ${deployment.repo_name} successfully`);
+    const { containerId, hostPort } = await runContainer(
+      deployment.image_tag,
+      deployment.repo_name,
+      `health-restart-${deployment.id}`
+    );
+    // without this, the next check inspects the old container id and "restarts" a healthy app again
+    updateDeploymentContainer(deployment.id, containerId, hostPort);
+    console.log(`[health] Restarted ${deployment.repo_name} on port ${hostPort}`);
   } catch (err: any) {
     console.error(`[health] Restart failed for ${deployment.repo_name}:`, err.message);
   }

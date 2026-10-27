@@ -12,6 +12,7 @@ import { reposRouter } from "./api/repos.js";
 import { projectsRouter } from "./api/projects.js";
 import { deployActionsRouter } from "./api/deploy-action.js";
 import { projectEnvRouter } from "./api/project-env.js";
+import { buildsRouter } from "./api/builds.js";
 
 config();
 
@@ -22,6 +23,7 @@ app.use(reposRouter);
 app.use(projectsRouter);
 app.use(deployActionsRouter);
 app.use(projectEnvRouter);
+app.use(buildsRouter);
 
 const port = process.env.PORT || 8080;
 const TARGET_BRANCH = process.env.TARGET_BRANCH || "main";

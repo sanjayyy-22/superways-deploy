@@ -14,6 +14,7 @@ export interface BuildJobData {
     repoName: string;
     branch: string;
     projectId: number;
+    source?: "push" | "manual";
 }
 
 export interface RollbackJobData {

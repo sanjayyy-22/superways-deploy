@@ -1,12 +1,14 @@
 import type { Job } from "bullmq";
 import Docker from "dockerode";
-import { getDeployment, markPreviousDeploymentsReplaced, recordDeployment } from "../store/store.js";
+import {
+  getDeployment, markPreviousDeploymentsReplaced, recordDeployment, setBuildStatus,
+} from "../store/store.js";
 import { runContainer } from "../deploy/deploy.js";
 import type { RollbackJobData } from "./queue.js";
 
 const docker = new Docker();
 
-export async function rollbackDeployment(job: Job<RollbackJobData>) {
+export async function rollbackDeployment(job: Job<RollbackJobData>, buildId: number) {
   const { projectId, deploymentId, repoName } = job.data;
 
   const target = getDeployment(deploymentId);
@@ -21,10 +23,11 @@ export async function rollbackDeployment(job: Job<RollbackJobData>) {
   }
 
   console.log(`[${job.id}] Rolling back ${repoName} to ${target.commit_sha.slice(0, 7)}`);
+  setBuildStatus(buildId, "starting");
   const { containerId, hostPort } = await runContainer(target.image_tag, repoName, job.id!);
 
   markPreviousDeploymentsReplaced(repoName);
-  recordDeployment({
+  const newDeploymentId = recordDeployment({
     repoName,
     commitSha: target.commit_sha,
     imageTag: target.image_tag,
@@ -35,5 +38,5 @@ export async function rollbackDeployment(job: Job<RollbackJobData>) {
   });
 
   console.log(`[${job.id}] Rollback complete: ${repoName} now on port ${hostPort}`);
-  return { containerId, hostPort };
+  return { deploymentId: newDeploymentId, containerId, hostPort };
 }

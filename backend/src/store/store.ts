@@ -157,13 +157,14 @@ export function recordDeployment(data: {
   containerName: string;
   hostPort: number;
   projectId: number;
-}): void {
-  db.prepare(`
+}): number {
+  const info = db.prepare(`
     INSERT INTO deployments
       (repo_name, commit_sha, image_tag, container_id, container_name, host_port, status, project_id)
     VALUES
       (@repoName, @commitSha, @imageTag, @containerId, @containerName, @hostPort, 'running', @projectId)
   `).run(data);
+  return Number(info.lastInsertRowid);
 }
 
 export function markPreviousDeploymentsReplaced(repoName: string): void {
@@ -188,13 +189,6 @@ export function getAllDeployments(): Deployment[] {
 
 export function markDeploymentFailed(deploymentId: number): void {
   db.prepare(`UPDATE deployments SET status = 'failed' WHERE id = ?`).run(deploymentId);
-}
-
-export function getRestartCount(deploymentId: number): number {
-  const row = db.prepare(`
-    SELECT COUNT(*) as count FROM restart_attempts WHERE deployment_id = ?
-  `).get(deploymentId) as { count: number };
-  return row.count;
 }
 
 export function recordRestartAttempt(deploymentId: number): void {
@@ -262,6 +256,8 @@ export function getDeployment(id: number): Deployment | undefined {
 }
 
 export function deleteProject(id: number): void {
+  db.prepare(`DELETE FROM build_logs WHERE build_id IN (SELECT id FROM builds WHERE project_id = ?)`).run(id);
+  db.prepare(`DELETE FROM builds WHERE project_id = ?`).run(id);
   db.prepare(`DELETE FROM env_vars WHERE project_id = ?`).run(id);
   db.prepare(`DELETE FROM projects WHERE id = ?`).run(id);
 }
@@ -293,4 +289,89 @@ export function getProjectBySlug(slug: string): Project | undefined {
 export function getEnvVarsEnc(projectId: number): { key: string; value_enc: string }[] {
   return db.prepare(`SELECT key, value_enc FROM env_vars WHERE project_id = ? ORDER BY key`)
     .all(projectId) as { key: string; value_enc: string }[];
+}
+
+db.exec(`
+  CREATE TABLE IF NOT EXISTS builds (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_id INTEGER NOT NULL,
+    job_id TEXT,
+    commit_sha TEXT NOT NULL,
+    source TEXT NOT NULL DEFAULT 'push',
+    status TEXT NOT NULL DEFAULT 'queued',
+    error TEXT,
+    deployment_id INTEGER,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    finished_at TEXT,
+    FOREIGN KEY (project_id) REFERENCES projects(id)
+  );
+  CREATE TABLE IF NOT EXISTS build_logs (
+    build_id INTEGER NOT NULL,
+    seq INTEGER NOT NULL,
+    text TEXT NOT NULL,
+    PRIMARY KEY (build_id, seq),
+    FOREIGN KEY (build_id) REFERENCES builds(id)
+  );
+`);
+
+export type BuildStatus = "queued" | "cloning" | "building" | "starting" | "live" | "failed";
+
+export interface Build {
+  id: number;
+  project_id: number;
+  job_id: string | null;
+  commit_sha: string;
+  source: string;
+  status: BuildStatus;
+  error: string | null;
+  deployment_id: number | null;
+  created_at: string;
+  finished_at: string | null;
+}
+
+export function createBuild(b: { projectId: number; jobId: string; commitSha: string; source: string }): number {
+  const info = db.prepare(`
+    INSERT INTO builds (project_id, job_id, commit_sha, source)
+    VALUES (@projectId, @jobId, @commitSha, @source)
+  `).run(b);
+  return Number(info.lastInsertRowid);
+}
+
+export function setBuildStatus(id: number, status: BuildStatus): void {
+  db.prepare(`UPDATE builds SET status = ? WHERE id = ?`).run(status, id);
+}
+
+export function finishBuild(
+  id: number,
+  o: { status: "live" | "failed"; error?: string; deploymentId?: number }
+): void {
+  db.prepare(`
+    UPDATE builds SET status = ?, error = ?, deployment_id = ?, finished_at = datetime('now') WHERE id = ?
+  `).run(o.status, o.error ?? null, o.deploymentId ?? null, id);
+}
+
+export function getBuildsByProject(projectId: number, limit = 30): Build[] {
+  return db.prepare(`SELECT * FROM builds WHERE project_id = ? ORDER BY id DESC LIMIT ?`)
+    .all(projectId, limit) as Build[];
+}
+
+// A worker that died mid-build leaves rows stuck in an in-progress state; close them out on startup
+export function failInterruptedBuilds(): number {
+  return db.prepare(`
+    UPDATE builds
+    SET status = 'failed', error = 'Worker restarted before this build finished', finished_at = datetime('now')
+    WHERE status IN ('queued', 'cloning', 'building', 'starting')
+  `).run().changes;
+}
+
+export function updateDeploymentContainer(id: number, containerId: string, hostPort: number): void {
+  db.prepare(`UPDATE deployments SET container_id = ?, host_port = ? WHERE id = ?`).run(containerId, hostPort, id);
+}
+
+export function getRestartCount(deploymentId: number): number {
+  const row = db.prepare(`
+    SELECT COUNT(*) AS count FROM restart_attempts
+    WHERE deployment_id = ? AND attempted_at > datetime('now', '-10 minutes')
+  `).get(deploymentId) as { count: number };
+  return row.count;
 }

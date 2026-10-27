@@ -6,7 +6,7 @@ import type { BuildJobData, RollbackJobData } from "./queue.js";
 import { detectRuntime } from "../detector/detector.js";
 import { buildDockerImage } from "../builder/builder.js";
 import { runContainer } from "../deploy/deploy.js";
-import { recordDeployment, markPreviousDeploymentsReplaced, getAllDeployments, getProject, getUserTokenEnc } from "../store/store.js";
+import { recordDeployment, markPreviousDeploymentsReplaced, getAllDeployments, getProject, getUserTokenEnc, createBuild, failInterruptedBuilds, finishBuild, getDeployment, setBuildStatus } from "../store/store.js";
 import dotenv from "dotenv";
 import { runExclusive } from "./mutex.js";
 import { decrypt } from "../crypto.js";
@@ -78,37 +78,66 @@ async function cloneRepo(job: Job<BuildJobData>) {
 const worker = new Worker<BuildJobData>(
   "buildQueue",
   async (job) => {
-    return runExclusive(job.data.repoName, async () => {
-    if (job.name === "rollback") {
-        return rollbackDeployment(job as unknown as Job<RollbackJobData>);
-      }
-      console.log(`[${job.id}] Starting job for ${job.data.repoName}`);
-      const clonedPath = await cloneRepo(job);
+    const isRollback = job.name === "rollback";
+    const raw = job.data as any;
+    const commitSha: string = isRollback
+      ? getDeployment(raw.deploymentId)?.commit_sha ?? "unknown"
+      : raw.commitSha;
 
-      const detection = await detectRuntime(clonedPath);
-      console.log(`[${job.id}] Detected runtime: ${detection.runtime}`);
+    // one row per job, created before waiting for the per-repo lock, so "queued" is visible
+    const buildId = createBuild({
+      projectId: raw.projectId,
+      jobId: String(job.id),
+      commitSha,
+      source: isRollback ? "rollback" : raw.source ?? "push",
+    });
 
-      const imageTag = `krane/${job.data.repoName}:${job.data.commitSha.slice(0, 7)}`;
-      await buildDockerImage(clonedPath, detection, imageTag, job.id!);
+    try {
+      const result = await runExclusive(job.data.repoName, async () => {
+        if (isRollback) {
+          return rollbackDeployment(job as unknown as Job<RollbackJobData>, buildId);
+        }
 
-      const { containerId, hostPort } = await runContainer(imageTag, job.data.repoName, job.id!);
-      markPreviousDeploymentsReplaced(job.data.repoName);
-      recordDeployment({
-        repoName: job.data.repoName,
-        commitSha: job.data.commitSha,
-        imageTag,
-        containerId,
-        containerName: `krane-${job.data.repoName}`,
-        hostPort,
-        projectId: job.data.projectId,
+        setBuildStatus(buildId, "cloning");
+        console.log(`[${job.id}] Starting job for ${job.data.repoName}`);
+        const clonedPath = await cloneRepo(job);
+
+        const detection = await detectRuntime(clonedPath);
+        console.log(`[${job.id}] Detected runtime: ${detection.runtime}`);
+
+        setBuildStatus(buildId, "building");
+        const imageTag = `krane/${job.data.repoName}:${job.data.commitSha.slice(0, 7)}`;
+        await buildDockerImage(clonedPath, detection, imageTag, job.id!);
+
+        setBuildStatus(buildId, "starting");
+        const { containerId, hostPort } = await runContainer(imageTag, job.data.repoName, job.id!);
+
+        markPreviousDeploymentsReplaced(job.data.repoName);
+        const deploymentId = recordDeployment({
+          repoName: job.data.repoName,
+          commitSha: job.data.commitSha,
+          imageTag,
+          containerId,
+          containerName: `krane-${job.data.repoName}`,
+          hostPort,
+          projectId: job.data.projectId,
+        });
+
+        return { deploymentId, clonedPath, runtime: detection.runtime, imageTag, containerId, hostPort };
       });
 
-      console.log(`[${job.id}] Deployment recorded in database`);
-      return { clonedPath, runtime: detection.runtime, imageTag, containerId, hostPort };
-    });
+      finishBuild(buildId, { status: "live", deploymentId: result.deploymentId });
+      return result;
+    } catch (err: any) {
+      finishBuild(buildId, { status: "failed", error: String(err.message).slice(0, 1000) });
+      throw err; // BullMQ still records the failure too
+    }
   },
   { connection, concurrency: 5 }
 );
+
+const interrupted = failInterruptedBuilds();
+if (interrupted) console.warn(`Marked ${interrupted} interrupted build(s) as failed`);
 
 worker.on("completed", (job) => {
   console.log(`[${job.id}] Job completed`);
