@@ -44,6 +44,21 @@ function loadEnv(repoName: string): string[] {
   return env;
 }
 
+function envNumber(name: string, fallback: number): number {
+  const n = Number(process.env[name]);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
+function resourceLimits() {
+  const memoryBytes = Math.round(envNumber("CONTAINER_MEMORY_MB", 512) * 1024 * 1024);
+  return {
+    Memory: memoryBytes,
+    MemorySwap: memoryBytes, // equal to Memory means no swap, so the limit is a real ceiling
+    NanoCpus: Math.round(envNumber("CONTAINER_CPUS", 1) * 1e9),
+    PidsLimit: Math.round(envNumber("CONTAINER_PIDS", 256)),
+  };
+}
+
 export async function runContainer(imageTag: string, repoName:string, jobId: string): Promise<RunResult>{
     
     const containerName = `krane-${repoName}`;
@@ -55,7 +70,8 @@ export async function runContainer(imageTag: string, repoName:string, jobId: str
         Env: loadEnv(repoName), 
         ExposedPorts:{"8080/tcp":{}},
         HostConfig:{
-            PortBindings:{"8080/tcp":[{HostPort:"0"}]}
+            PortBindings:{"8080/tcp":[{HostPort:"0"}]},
+            ...resourceLimits()
         }
     })
 
