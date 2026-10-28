@@ -69,6 +69,7 @@ export async function runContainer(imageTag: string, repoName:string, jobId: str
         Image: imageTag,
         Env: loadEnv(repoName), 
         ExposedPorts:{"8080/tcp":{}},
+        Labels: { "krane.managed": "true", "krane.slug": repoName },
         HostConfig:{
             PortBindings:{"8080/tcp":[{HostPort:"0"}]},
             ...resourceLimits()

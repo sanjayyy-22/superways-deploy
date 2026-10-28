@@ -13,6 +13,7 @@ import { projectsRouter } from "./api/projects.js";
 import { deployActionsRouter } from "./api/deploy-action.js";
 import { projectEnvRouter } from "./api/project-env.js";
 import { buildsRouter } from "./api/builds.js";
+import { reconcileDeployments } from "./health/reconcile.js";
 
 config();
 
@@ -36,6 +37,10 @@ app.use(cors());
 const webhooks = new Webhooks({
   secret: process.env.WEBHOOK_SECRET as string,
 });
+
+reconcileDeployments()
+  .catch((err) => console.error("[reconcile] failed:", err.message))
+  .finally(() => startHealthChecker());
 
 app.post("/webhook", express.raw({ type: "application/json" }), async (req, res) => {
   const signature = req.headers["x-hub-signature-256"] as string | undefined;
