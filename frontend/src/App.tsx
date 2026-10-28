@@ -7,6 +7,7 @@ import Profile from "./pages/Profile";
 import AddRepo from "./pages/AddRepo";
 import Projects from "./pages/Projects";
 import ProjectSettings from "./pages/ProjectSettings";
+import ProjectBuilds from "./pages/ProjectBuilds";
 
 export default function App() {
   return (
@@ -19,6 +20,7 @@ export default function App() {
           <Route path="/repos" element={<AddRepo />} />
           <Route path="/projects" element={<Projects />} />
           <Route path="/projects/:id/settings" element={<ProjectSettings />} />
+          <Route path="/projects/:id/builds" element={<ProjectBuilds />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
