@@ -5,8 +5,9 @@ import { decrypt } from "../crypto.js";
 import {
   getUserTokenEnc, createProject, getProjectByRepoId, getProjectsByUser,
   getProject, deleteProject, markProjectDeploymentsStopped,
+  setProjectPreviews,
 } from "../store/store.js";
-import { getRepoById, upsertWebhook, deleteWebhook } from "../github.js";   // deleteWebhook is new
+import { getRepoById, upsertWebhook, deleteWebhook, setWebhookEvents } from "../github.js";   // deleteWebhook is new
 import { removeExistingContainer } from "../deploy/deploy.js"; 
 
 export const projectsRouter = Router();
@@ -99,4 +100,42 @@ projectsRouter.delete("/api/projects/:id", requireAuth, async (req, res) => {
   deleteProject(project.id);
 
   res.json({ ok: true, webhookRemoved });
+});
+
+projectsRouter.patch("/api/projects/:id/previews", requireAuth, express.json(), async (req, res) => {
+  const project = getProject(Number(req.params.id));
+  // someone else's project gets the same 404 as a missing one
+  if (!project || project.user_id !== req.user!.id) {
+    res.status(404).json({ error: "Project not found" });
+    return;
+  }
+  if (typeof req.body?.enabled !== "boolean") {
+    res.status(400).json({ error: "enabled must be true or false" });
+    return;
+  }
+  if (!project.webhook_id) {
+    res.status(400).json({ error: "This project has no webhook to update" });
+    return;
+  }
+
+  const enc = getUserTokenEnc(req.user!.id);
+  if (!enc) {
+    res.status(401).json({ error: "Please log in again to grant repository access", reauth: true });
+    return;
+  }
+
+  try {
+    // update GitHub first, so the database never claims previews are on when the hook isn't sending the events
+    await setWebhookEvents(
+      decrypt(enc),
+      project.full_name,
+      project.webhook_id,
+      req.body.enabled ? ["push", "pull_request"] : ["push"]
+    );
+    setProjectPreviews(project.id, req.body.enabled);
+    res.json({ previewsEnabled: req.body.enabled });
+  } catch (err: any) {
+    console.error("[projects] previews toggle failed:", err.message);
+    res.status(502).json({ error: err.message });
+  }
 });

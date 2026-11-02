@@ -104,3 +104,16 @@ export async function getBranchHeadSha(token: string, fullName: string, branch: 
   if (!res.ok) throw new Error(`Could not read branch "${branch}" (${res.status}): ${await res.text()}`);
   return ((await res.json()) as { sha: string }).sha;
 }
+
+export async function setWebhookEvents(
+  token: string,
+  fullName: string,
+  hookId: number,
+  events: string[]
+): Promise<void> {
+  const res = await ghFetch(token, `/repos/${fullName}/hooks/${hookId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ events }),
+  });
+  if (!res.ok) throw new Error(`Could not update webhook events (${res.status}): ${await res.text()}`);
+}

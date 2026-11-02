@@ -16,7 +16,7 @@ export async function rollbackDeployment(
   const { projectId, deploymentId, repoName } = job.data;
 
   const target = getDeployment(deploymentId);
-  if (!target || target.project_id !== projectId) {
+  if (!target || target.project_id !== projectId || target.repo_name !== repoName) {
     throw new Error(`Deployment ${deploymentId} not found for project ${projectId}`);
   }
 

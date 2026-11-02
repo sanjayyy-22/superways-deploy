@@ -75,6 +75,23 @@ db.exec(`
   )
 `);
 
+db.exec(`
+  CREATE TABLE IF NOT EXISTS previews (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_id INTEGER NOT NULL,
+    pr_number INTEGER NOT NULL,
+    name TEXT NOT NULL UNIQUE,
+    branch TEXT NOT NULL,
+    head_sha TEXT NOT NULL,
+    state TEXT NOT NULL DEFAULT 'open',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    closed_at TEXT,
+    UNIQUE (project_id, pr_number),
+    FOREIGN KEY (project_id) REFERENCES projects(id)
+  )
+`);
+
 function addColumnIfMissing(table: string, column: string, ddl: string) {
   const cols = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
   if (!cols.some((c) => c.name === column)) {
@@ -82,6 +99,12 @@ function addColumnIfMissing(table: string, column: string, ddl: string) {
   }
 }
 addColumnIfMissing("users", "github_token_enc", "TEXT");
+
+addColumnIfMissing("projects", "previews_enabled", "INTEGER NOT NULL DEFAULT 0");
+
+export function setProjectPreviews(id: number, enabled: boolean): void {
+  db.prepare(`UPDATE projects SET previews_enabled = ? WHERE id = ?`).run(enabled ? 1 : 0, id);
+}
 
 // never `SELECT users.*`: that would send the encrypted token to the browser
 const USER_COLUMNS = `users.id, users.github_id, users.login, users.name, users.email,
@@ -121,7 +144,7 @@ export function createSession(userId: number, ttlMs: number): string {
   const expiresAt = new Date(Date.now() + ttlMs).toISOString();
   db.prepare(`INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)`).run(id, userId, expiresAt);
   return id;
-} 
+}
 
 export function getUserBySession(sessionId: string): User | undefined {
   return db.prepare(`
@@ -210,6 +233,7 @@ export interface Project {
   slug: string;
   clone_url: string;
   branch: string;
+  previews_enabled: number;
   webhook_id: number | null;
   created_at: string;
 }
@@ -256,6 +280,7 @@ export function getDeployment(id: number): Deployment | undefined {
 }
 
 export function deleteProject(id: number): void {
+  db.prepare(`DELETE FROM previews WHERE project_id = ?`).run(id);
   db.prepare(`DELETE FROM build_logs WHERE build_id IN (SELECT id FROM builds WHERE project_id = ?)`).run(id);
   db.prepare(`DELETE FROM builds WHERE project_id = ?`).run(id);
   db.prepare(`DELETE FROM env_vars WHERE project_id = ?`).run(id);
@@ -327,6 +352,42 @@ export interface Build {
   deployment_id: number | null;
   created_at: string;
   finished_at: string | null;
+}
+
+export interface Preview {
+  id: number;
+  project_id: number;
+  pr_number: number;
+  name: string;
+  branch: string;
+  head_sha: string;
+  state: string;
+  created_at: string;
+  updated_at: string;
+  closed_at: string | null;
+}
+
+export function getPreview(projectId: number, prNumber: number): Preview | undefined {
+  return db.prepare(`SELECT * FROM previews WHERE project_id = ? AND pr_number = ?`)
+    .get(projectId, prNumber) as Preview | undefined;
+}
+
+export function countOpenPreviews(projectId: number): number {
+  const row = db.prepare(`SELECT COUNT(*) AS n FROM previews WHERE project_id = ? AND state = 'open'`)
+    .get(projectId) as { n: number };
+  return row.n;
+}
+
+export function upsertPreview(p: {
+  projectId: number; prNumber: number; name: string; branch: string; headSha: string;
+}): void {
+  db.prepare(`
+    INSERT INTO previews (project_id, pr_number, name, branch, head_sha)
+    VALUES (@projectId, @prNumber, @name, @branch, @headSha)
+    ON CONFLICT(project_id, pr_number) DO UPDATE SET
+      branch = excluded.branch, head_sha = excluded.head_sha,
+      state = 'open', updated_at = datetime('now'), closed_at = NULL
+  `).run(p);
 }
 
 export function createBuild(b: { projectId: number; jobId: string; commitSha: string; source: string }): number {

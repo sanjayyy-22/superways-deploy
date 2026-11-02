@@ -1,10 +1,11 @@
+import { handlePullRequestEvent } from "./api/pull-request.js";
 import express from "express";
 import { Webhooks } from "@octokit/webhooks";
 import { config } from "dotenv";
 import cookieParser from "cookie-parser";
 import { buildQueue } from "./worker/queue.js";
 import { streamLogsHandler } from "./api/log.js";
-import { getAllDeployments, getDeploymentsByUser, getProjectByRepoId } from "./store/store.js";
+import { getAllDeployments, getDeploymentsByUser, getProjectByRepoId, Project } from "./store/store.js";
 import { startHealthChecker } from "./health/health.js";
 import cors from "cors";
 import { authRouter, requireAuth } from "./api/auth.js";
@@ -55,7 +56,8 @@ app.post("/webhook", express.raw({ type: "application/json" }), async (req, res)
     return;
   }
 
-  if (req.headers["x-github-event"] !== "push") {
+  const event = req.headers["x-github-event"];
+  if (event !== "push" && event !== "pull_request") {
     res.status(200).send("Event type not handled");
     return;
   }
@@ -65,6 +67,16 @@ app.post("/webhook", express.raw({ type: "application/json" }), async (req, res)
   const project = getProjectByRepoId(payload.repository.id);
   if (!project) {
     res.status(200).send("Repository not registered");
+    return;
+  }
+
+  if (!project) {
+    res.status(200).send("Repository not registered");
+    return;
+  }
+
+  if (event === "pull_request") {
+    res.status(200).send(await handlePullRequestEvent(project, payload));
     return;
   }
   if (payload.deleted) {
