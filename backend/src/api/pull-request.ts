@@ -2,19 +2,25 @@ import {
   getProjectBySlug, getPreview, countOpenPreviews, upsertPreview, type Project,
 } from "../store/store.js";
 import { buildQueue } from "../worker/queue.js";
+import { requestPreviewTeardown } from "../preview.js";
 
 const MAX_OPEN_PREVIEWS = 5;
 const BUILD_ACTIONS = ["opened", "reopened", "synchronize"];
 
-// Returns a short message describing the decision. It becomes the webhook response body, so
-// GitHub's "Recent Deliveries" page shows exactly why a PR did or didn't get a preview.
 export async function handlePullRequestEvent(project: Project, payload: any): Promise<string> {
-  if (!project.previews_enabled) return "Previews are off for this project";
-
   const action = String(payload.action);
+  const pr = payload.pull_request;
+
+  if (action === "closed") {
+    const existing = pr ? getPreview(project.id, pr.number) : undefined;
+    if (!existing || existing.state !== "open") return "No open preview for this pull request";
+    await requestPreviewTeardown(existing);
+    return `Preview removal queued: ${existing.name}`;
+  }
+
+  if (!project.previews_enabled) return "Previews are off for this project";
   if (!BUILD_ACTIONS.includes(action)) return `Ignored pull_request action: ${action}`;
 
-  const pr = payload.pull_request;
   // a fork's author could otherwise run arbitrary code on this host just by opening a PR
   if (!pr?.head?.repo || pr.head.repo.id !== payload.repository.id) {
     return "Ignored: pull requests from forks don't get previews";

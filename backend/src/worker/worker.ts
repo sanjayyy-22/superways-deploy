@@ -2,7 +2,7 @@ import { Worker, Job } from "bullmq";
 import { simpleGit } from "simple-git";
 import path from "path";
 import fs from "fs/promises";
-import type { BuildJobData, RollbackJobData } from "./queue.js";
+import type { BuildJobData, RollbackJobData, TeardownJobData } from "./queue.js";
 import { detectRuntime } from "../detector/detector.js";
 import { buildDockerImage } from "../builder/builder.js";
 import { runContainer } from "../deploy/deploy.js";
@@ -13,6 +13,7 @@ import { decrypt } from "../crypto.js";
 import "dotenv/config";
 import { rollbackDeployment } from "./rollback.js";
 import { createBuildLogger } from "./build-log.js";
+import { removePreviewContainer } from "./teardown.js";
 dotenv.config();
 
 const connection = {
@@ -79,6 +80,14 @@ async function cloneRepo(job: Job<BuildJobData>) {
 const worker = new Worker<BuildJobData>(
   "buildQueue",
   async (job) => {
+    if (job.name === "teardown") {
+    return runExclusive(job.data.repoName, () =>
+      removePreviewContainer(job as unknown as Job<TeardownJobData>)
+    );
+  }
+    if (job.name !== "build" && job.name !== "rollback") {
+      throw new Error(`Unknown job type: ${job.name}`);
+    }
     const isRollback = job.name === "rollback";
     const raw = job.data as any;
     const commitSha: string = isRollback

@@ -450,3 +450,20 @@ export function getBuildLog(buildId: number): string {
 export function getBuild(id: number): Build | undefined {
   return db.prepare(`SELECT * FROM builds WHERE id = ?`).get(id) as Build | undefined;
 }
+
+export function getPreviewByName(name: string): Preview | undefined {
+  return db.prepare(`SELECT * FROM previews WHERE name = ?`).get(name) as Preview | undefined;
+}
+
+export function getPreviewsByProject(projectId: number): Preview[] {
+  return db.prepare(`SELECT * FROM previews WHERE project_id = ? ORDER BY pr_number`)
+    .all(projectId) as Preview[];
+}
+
+export function closePreview(id: number): void {
+  db.prepare(`UPDATE previews SET state = 'closed', closed_at = datetime('now') WHERE id = ?`).run(id);
+}
+
+export function markNamedDeploymentsStopped(repoName: string): void {
+  db.prepare(`UPDATE deployments SET status = 'stopped' WHERE repo_name = ? AND status = 'running'`).run(repoName);
+}

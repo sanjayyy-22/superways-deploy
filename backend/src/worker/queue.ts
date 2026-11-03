@@ -17,6 +17,11 @@ export interface BuildJobData {
     source?: "push" | "manual" | "preview";
 }
 
+export interface TeardownJobData {
+  projectId: number;
+  repoName: string; // the preview's name, e.g. <slug>-pr-12
+}
+
 export interface RollbackJobData {
   projectId: number;
   deploymentId: number;
