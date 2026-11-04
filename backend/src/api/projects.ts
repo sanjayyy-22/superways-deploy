@@ -6,9 +6,11 @@ import {
   getUserTokenEnc, createProject, getProjectByRepoId, getProjectsByUser,
   getProject, deleteProject, markProjectDeploymentsStopped,
   setProjectPreviews,
+  getPreviewsByProject,
 } from "../store/store.js";
 import { getRepoById, upsertWebhook, deleteWebhook, setWebhookEvents } from "../github.js";   // deleteWebhook is new
 import { removeExistingContainer } from "../deploy/deploy.js"; 
+import { requestPreviewTeardown } from "../preview.js";
 
 export const projectsRouter = Router();
 
@@ -96,6 +98,11 @@ projectsRouter.delete("/api/projects/:id", requireAuth, async (req, res) => {
   // 3. stop and remove the container
   await removeExistingContainer(`krane-${project.slug}`, `remove-${project.id}`);
 
+  // preview containers belong to the project too; remove them before their rows disappear
+  for (const preview of getPreviewsByProject(project.id)) {
+    await removeExistingContainer(`krane-${preview.name}`, `remove-${project.id}-pr-${preview.pr_number}`);
+  }
+
   // 4. finally delete the project row (deployment history stays, now marked stopped)
   deleteProject(project.id);
 
@@ -133,7 +140,14 @@ projectsRouter.patch("/api/projects/:id/previews", requireAuth, express.json(), 
       req.body.enabled ? ["push", "pull_request"] : ["push"]
     );
     setProjectPreviews(project.id, req.body.enabled);
-    res.json({ previewsEnabled: req.body.enabled });
+    let removedPreviews = 0;
+    if (!req.body.enabled) {
+      for (const preview of getPreviewsByProject(project.id).filter((p) => p.state === "open")) {
+        await requestPreviewTeardown(preview);
+        removedPreviews++;
+      }
+    }
+res.json({ previewsEnabled: req.body.enabled, removedPreviews });
   } catch (err: any) {
     console.error("[projects] previews toggle failed:", err.message);
     res.status(502).json({ error: err.message });

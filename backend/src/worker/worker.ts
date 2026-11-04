@@ -6,7 +6,7 @@ import type { BuildJobData, RollbackJobData, TeardownJobData } from "./queue.js"
 import { detectRuntime } from "../detector/detector.js";
 import { buildDockerImage } from "../builder/builder.js";
 import { runContainer } from "../deploy/deploy.js";
-import { recordDeployment, markPreviousDeploymentsReplaced, getAllDeployments, getProject, getUserTokenEnc, createBuild, failInterruptedBuilds, finishBuild, getDeployment, setBuildStatus } from "../store/store.js";
+import { recordDeployment, markPreviousDeploymentsReplaced, getAllDeployments, getProject, getUserTokenEnc, createBuild, failInterruptedBuilds, finishBuild, getDeployment, setBuildStatus, getPreviewByName } from "../store/store.js";
 import dotenv from "dotenv";
 import { runExclusive } from "./mutex.js";
 import { decrypt } from "../crypto.js";
@@ -81,10 +81,10 @@ const worker = new Worker<BuildJobData>(
   "buildQueue",
   async (job) => {
     if (job.name === "teardown") {
-    return runExclusive(job.data.repoName, () =>
-      removePreviewContainer(job as unknown as Job<TeardownJobData>)
-    );
-  }
+      return runExclusive(job.data.repoName, () =>
+        removePreviewContainer(job as unknown as Job<TeardownJobData>)
+      );
+    }
     if (job.name !== "build" && job.name !== "rollback") {
       throw new Error(`Unknown job type: ${job.name}`);
     }
@@ -119,6 +119,17 @@ const worker = new Worker<BuildJobData>(
         setBuildStatus(buildId, "building");
         const imageTag = `krane/${job.data.repoName}:${job.data.commitSha.slice(0, 7)}`;
         await buildDockerImage(clonedPath, detection, imageTag, log);
+
+        // the project, or for a preview its PR, may have gone away while this build was running
+        if (!getProject(job.data.projectId)) {
+          throw new Error("Project was removed while this build was running");
+        }
+        if (job.data.source === "preview") {
+          const preview = getPreviewByName(job.data.repoName);
+          if (!preview || preview.state !== "open") {
+            throw new Error("Pull request was closed while this build was running");
+          }
+        }
 
         setBuildStatus(buildId, "starting");
         log("Starting container");
