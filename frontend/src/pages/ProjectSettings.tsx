@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
+import PreviewsCard from "./PreviewsCard";
 
 interface Project {
   id: number;
   full_name: string;
   slug: string;
   branch: string;
+  previews_enabled: number;
 }
 interface EnvKey {
   key: string;
@@ -191,6 +193,7 @@ export default function ProjectSettings() {
           Values are encrypted and can't be viewed after saving. <code>PORT</code> is set by
           superways-deploy and can't be overridden.
         </div>
+        <PreviewsCard projectId={project.id} fullName={project.full_name} initialEnabled={!!project.previews_enabled} />
       </div>
     </>
   );

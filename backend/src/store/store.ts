@@ -467,3 +467,17 @@ export function closePreview(id: number): void {
 export function markNamedDeploymentsStopped(repoName: string): void {
   db.prepare(`UPDATE deployments SET status = 'stopped' WHERE repo_name = ? AND status = 'running'`).run(repoName);
 }
+
+export interface PreviewWithStatus extends Preview {
+  deployment_status: string | null;
+}
+
+export function getPreviewsWithStatus(projectId: number): PreviewWithStatus[] {
+  return db.prepare(`
+    SELECT p.*,
+      (SELECT d.status FROM deployments d WHERE d.repo_name = p.name ORDER BY d.id DESC LIMIT 1) AS deployment_status
+    FROM previews p
+    WHERE p.project_id = ?
+    ORDER BY p.pr_number DESC
+  `).all(projectId) as PreviewWithStatus[];
+}
