@@ -8,6 +8,7 @@ import {
   setProjectPreviews,
   getPreviewsByProject,
   getPreviewsWithStatus,
+  setProjectPort,
 } from "../store/store.js";
 import { getRepoById, upsertWebhook, deleteWebhook, setWebhookEvents } from "../github.js";   // deleteWebhook is new
 import { removeExistingContainer } from "../deploy/deploy.js"; 
@@ -163,4 +164,20 @@ projectsRouter.get("/api/projects/:id/previews", requireAuth, (req, res) => {
     return;
   }
   res.json(getPreviewsWithStatus(project.id));
+});
+
+projectsRouter.put("/api/projects/:id/port", requireAuth, express.json(), (req, res) => {
+  const project = getProject(Number(req.params.id));
+  // someone else's project gets the same 404 as a missing one
+  if (!project || project.user_id !== req.user!.id) {
+    res.status(404).json({ error: "Project not found" });
+    return;
+  }
+  const port = req.body?.port;
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    res.status(400).json({ error: "Port must be a whole number between 1 and 65535" });
+    return;
+  }
+  setProjectPort(project.id, port);
+  res.json({ port });
 });

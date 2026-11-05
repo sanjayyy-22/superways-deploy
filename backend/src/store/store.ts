@@ -481,3 +481,18 @@ export function getPreviewsWithStatus(projectId: number): PreviewWithStatus[] {
     ORDER BY p.pr_number DESC
   `).all(projectId) as PreviewWithStatus[];
 }
+
+addColumnIfMissing("projects", "app_port", "INTEGER NOT NULL DEFAULT 8080");
+
+export function setProjectPort(id: number, port: number): void {
+  db.prepare(`UPDATE projects SET app_port = ? WHERE id = ?`).run(port, id);
+}
+
+// A deployment name is either a project slug or a preview name (<slug>-pr-N).
+// Previews run on their project's settings.
+export function getProjectByDeploymentName(name: string): Project | undefined {
+  const bySlug = getProjectBySlug(name);
+  if (bySlug) return bySlug;
+  const preview = getPreviewByName(name);
+  return preview ? getProject(preview.project_id) : undefined;
+}
