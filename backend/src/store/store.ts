@@ -233,6 +233,7 @@ export interface Project {
   slug: string;
   clone_url: string;
   branch: string;
+  app_port: number;
   previews_enabled: number;
   webhook_id: number | null;
   created_at: string;

@@ -8,10 +8,6 @@ import { runContainer } from "../deploy/deploy.js";
 
 const docker = new Docker();
 
-function hostPortOf(info: Docker.ContainerInspectInfo): number {
-  return Number(info.NetworkSettings.Ports["8080/tcp"]?.[0]?.HostPort);
-}
-
 export async function reconcileDeployments() {
   const running = getAllDeployments().filter((d) => d.status === "running");
   const counts = { ok: 0, started: 0, recreated: 0, failed: 0 };
@@ -69,4 +65,12 @@ export async function reconcileDeployments() {
     `[reconcile] ${running.length} running deployment(s): ${counts.ok} ok, ${counts.started} started, ` +
       `${counts.recreated} recreated, ${counts.failed} failed`
   );
+}
+
+function hostPortOf(info: Docker.ContainerInspectInfo): number {
+  for (const bindings of Object.values(info.NetworkSettings.Ports)) {
+    const hostPort = bindings?.[0]?.HostPort;
+    if (hostPort) return Number(hostPort);
+  }
+  return NaN;
 }
