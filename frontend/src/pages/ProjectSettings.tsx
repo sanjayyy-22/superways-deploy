@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import PreviewsCard from "./PreviewsCard";
+import RuntimeCard from "./RuntimeCard";
 
 interface Project {
   id: number;
   full_name: string;
   slug: string;
   branch: string;
+  app_port: number;
   previews_enabled: number;
 }
 interface EnvKey {
@@ -188,7 +190,7 @@ export default function ProjectSettings() {
             </tbody>
           </table>
         )}
-
+        <RuntimeCard projectId={project.id} initialPort={project.app_port} />
         <div className="hint">
           Values are encrypted and can't be viewed after saving. <code>PORT</code> is set by
           superways-deploy and can't be overridden.

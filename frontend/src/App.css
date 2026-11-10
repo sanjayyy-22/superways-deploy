@@ -261,3 +261,7 @@ tr.selected td { background: #1c2129; }
 .preview-url { font-family: "SF Mono", Consolas, monospace; font-size: 0.8rem; color: #8b949e; }
 a.preview-url { color: #58a6ff; text-decoration: none; }
 .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; border-bottom: 1px solid #30363d; }
+.port-form { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid #30363d; }
+.port-form label { font-size: 0.88rem; color: #c9d1d9; }
+.port-form input { width: 120px; background: #0d1117; color: #e6edf3; border: 1px solid #30363d; border-radius: 6px; padding: 8px 10px; font-size: 0.88rem; font-family: "SF Mono", Consolas, monospace; }
+.field-error { color: #f85149; font-size: 0.8rem; }
