@@ -15,6 +15,7 @@ import { deployActionsRouter } from "./api/deploy-action.js";
 import { projectEnvRouter } from "./api/project-env.js";
 import { buildsRouter } from "./api/builds.js";
 import { reconcileDeployments } from "./health/reconcile.js";
+import { startOrphanSweeper } from "./scripts/orphans.js";
 
 config();
 
@@ -41,7 +42,10 @@ const webhooks = new Webhooks({
 
 reconcileDeployments()
   .catch((err) => console.error("[reconcile] failed:", err.message))
-  .finally(() => startHealthChecker());
+  .finally(() => {
+    startHealthChecker();
+    startOrphanSweeper();
+  });
 
 app.post("/webhook", express.raw({ type: "application/json" }), async (req, res) => {
   const signature = req.headers["x-hub-signature-256"] as string | undefined;

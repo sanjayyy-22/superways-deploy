@@ -22,4 +22,37 @@ async function main() {
   }
 }
 
+function envNumber(name: string, fallback: number): number {
+  const n = Number(process.env[name]);
+  return Number.isFinite(n) && n >= 0 ? n : fallback;
+}
+
+export function startOrphanSweeper() {
+  const action = process.env.ORPHAN_ACTION === "remove" ? "remove" : "report";
+  const grace = envNumber("ORPHAN_GRACE_MINUTES", 15);
+  const everyMs = Math.max(5, envNumber("ORPHAN_SWEEP_SECONDS", 600)) * 1000;
+  const reported = new Set<string>(); // report each orphan once, not on every pass
+
+  async function sweep() {
+    try {
+      for (const o of await findOrphans(grace)) {
+        if (action === "remove") {
+          await removeOrphan(o.id);
+          console.warn(`[orphans] removed ${o.name} (${o.state}, ${o.ageMinutes} min old): no running deployment pointed at it`);
+        } else if (!reported.has(o.id)) {
+          reported.add(o.id);
+          console.warn(`[orphans] ${o.name} (${o.state}, ${o.ageMinutes} min old) has no running deployment; set ORPHAN_ACTION=remove to clean up`);
+        }
+      }
+    } catch (err: any) {
+      console.error("[orphans] sweep failed:", err.message);
+    }
+  }
+
+  // first pass shortly after startup, once reconciliation has had time to settle
+  setTimeout(sweep, Math.min(60_000, everyMs));
+  setInterval(sweep, everyMs);
+  console.log(`[orphans] sweeper started (${action}, grace ${grace} min, every ${everyMs / 1000}s)`);
+}
+
 main();
