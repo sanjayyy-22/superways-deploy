@@ -25,10 +25,15 @@ const connection = {
 
 const WORKSPACE_DIR = path.join(process.cwd(), "workspace");
 
+function workspaceDir(repoName: string, commitSha: string, jobId: string | number) {
+  return path.join(WORKSPACE_DIR, `${repoName}-${commitSha.slice(0, 7)}-${jobId}`);
+}
+
+
 async function cloneRepo(job: Job<BuildJobData>) {
   const { repoUrl, branch, commitSha, repoName, projectId } = job.data;
 
-  const jobDir = path.join(WORKSPACE_DIR, `${repoName}-${commitSha.slice(0, 7)}`);
+  const jobDir = workspaceDir(repoName, commitSha, job.id!);
   await fs.rm(jobDir, { recursive: true, force: true });
   await fs.mkdir(jobDir, { recursive: true });
 
@@ -58,6 +63,7 @@ async function cloneRepo(job: Job<BuildJobData>) {
       "-c", "http.https://github.com/.extraheader=", // clear Codespaces' injected credential
     ]);
   } catch (err: any) {
+    await fs.rm(jobDir, { recursive: true, force: true }).catch(() => { });
     // git errors can echo the clone URL; never let a token reach the logs
     throw new Error(String(err.message).split(token).join("***"));
   }
@@ -158,11 +164,19 @@ const worker = new Worker<BuildJobData>(
       finishBuild(buildId, { status: "failed", error: message });
       throw err; // BullMQ still records the failure too
     }
+    finally {
+      // the image is built (or the build failed), so the clone has no further use
+      if (!isRollback) {
+        await fs.rm(workspaceDir(job.data.repoName, raw.commitSha, job.id!), { recursive: true, force: true })
+          .catch(() => { });
+      }
+    }
   },
   { connection, concurrency: 5 }
 );
 
 const interrupted = failInterruptedBuilds();
+await fs.rm(WORKSPACE_DIR, { recursive: true, force: true }).catch(() => {});
 if (interrupted) console.warn(`Marked ${interrupted} interrupted build(s) as failed`);
 
 worker.on("completed", (job) => {

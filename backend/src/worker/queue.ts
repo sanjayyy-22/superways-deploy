@@ -6,7 +6,13 @@ const connection = {
 
 };
 
-export const buildQueue = new Queue("buildQueue", { connection });
+export const buildQueue = new Queue("buildQueue", {
+  connection,
+  defaultJobOptions: {
+    removeOnComplete: { count: 100 },
+    removeOnFail: { count: 200 },
+  },
+});
 
 export interface BuildJobData {
     repoUrl: string;
