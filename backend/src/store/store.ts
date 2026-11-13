@@ -102,6 +102,8 @@ addColumnIfMissing("users", "github_token_enc", "TEXT");
 
 addColumnIfMissing("projects", "previews_enabled", "INTEGER NOT NULL DEFAULT 0");
 
+addColumnIfMissing("builds", "log_pruned", "INTEGER NOT NULL DEFAULT 0");
+
 export function setProjectPreviews(id: number, enabled: boolean): void {
   db.prepare(`UPDATE projects SET previews_enabled = ? WHERE id = ?`).run(enabled ? 1 : 0, id);
 }
@@ -343,6 +345,7 @@ db.exec(`
 export type BuildStatus = "queued" | "cloning" | "building" | "starting" | "live" | "failed";
 
 export interface Build {
+  log_pruned: number;
   id: number;
   project_id: number;
   job_id: string | null;
@@ -496,4 +499,47 @@ export function getProjectByDeploymentName(name: string): Project | undefined {
   if (bySlug) return bySlug;
   const preview = getPreviewByName(name);
   return preview ? getProject(preview.project_id) : undefined;
+}
+
+export function hasBuildInProgress(): boolean {
+  const row = db.prepare(
+    `SELECT COUNT(*) AS n FROM builds WHERE status IN ('queued','cloning','building','starting')`
+  ).get() as { n: number };
+  return row.n > 0;
+}
+
+// A finished build that is not among the newest N of its project
+const OLD_FINISHED_BUILD = `
+  status IN ('live','failed')
+  AND (SELECT COUNT(*) FROM builds n WHERE n.project_id = builds.project_id AND n.id > builds.id) >= ?
+`;
+
+export function countPrunableBuildLogs(keepPerProject: number): { builds: number; lines: number } {
+  const builds = db.prepare(`
+    SELECT COUNT(*) AS n FROM builds
+    WHERE ${OLD_FINISHED_BUILD}
+      AND EXISTS (SELECT 1 FROM build_logs l WHERE l.build_id = builds.id)
+  `).get(keepPerProject) as { n: number };
+  const lines = db.prepare(`
+    SELECT COUNT(*) AS n FROM build_logs
+    WHERE build_id IN (SELECT id FROM builds WHERE ${OLD_FINISHED_BUILD})
+  `).get(keepPerProject) as { n: number };
+  return { builds: builds.n, lines: lines.n };
+}
+
+export function pruneBuildLogs(keepPerProject: number): { builds: number; lines: number } {
+  const run = db.transaction((keep: number) => {
+    // mark first, while the log rows still exist to prove there was something to prune
+    const marked = db.prepare(`
+      UPDATE builds SET log_pruned = 1
+      WHERE log_pruned = 0 AND ${OLD_FINISHED_BUILD}
+        AND EXISTS (SELECT 1 FROM build_logs l WHERE l.build_id = builds.id)
+    `).run(keep);
+    const deleted = db.prepare(`
+      DELETE FROM build_logs
+      WHERE build_id IN (SELECT id FROM builds WHERE ${OLD_FINISHED_BUILD})
+    `).run(keep);
+    return { builds: marked.changes, lines: deleted.changes };
+  });
+  return run(keepPerProject);
 }

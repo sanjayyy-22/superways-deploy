@@ -22,5 +22,10 @@ buildsRouter.get("/api/builds/:id/logs", requireAuth, (req, res) => {
     res.status(404).json({ error: "Build not found" });
     return;
   }
-  res.json({ status: build.status, error: build.error, log: getBuildLog(build.id) });
+ res.json({
+  status: build.status,
+  error: build.error,
+  log: getBuildLog(build.id),
+  pruned: build.log_pruned === 1,
+});
 });

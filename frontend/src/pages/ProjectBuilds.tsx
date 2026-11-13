@@ -42,6 +42,7 @@ export default function ProjectBuilds() {
   const [selected, setSelected] = useState<number | null>(null);
   const [log, setLog] = useState("");
   const [logStatus, setLogStatus] = useState<string | null>(null);
+  const [pruned, setPruned] = useState(false);
   const logEndRef = useRef<HTMLDivElement>(null);
 
   // project name for the heading
@@ -95,6 +96,7 @@ export default function ProjectBuilds() {
       if (res.ok) {
         setLog(data.log);
         setLogStatus(data.status);
+        setPruned(!!data.pruned);
         if (IN_PROGRESS.includes(data.status)) timer = setTimeout(load, 2000);
       } else {
         setLog(data.error ?? `Request failed (${res.status})`);
@@ -104,6 +106,7 @@ export default function ProjectBuilds() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setLog("");
     setLogStatus(null);
+    setPruned(false);
     load();
     return () => {
       stopped = true;
@@ -175,7 +178,9 @@ export default function ProjectBuilds() {
           {log ||
             (selected === null
               ? "Select a build above to see its log."
-              : "No log output for this build.")}
+              : pruned
+                ? "The log for this build was removed to save space. Only the newest builds per project keep their logs."
+                : "No log output for this build.")}
           <div ref={logEndRef} />
         </div>
       </div>
