@@ -16,6 +16,7 @@ import { projectEnvRouter } from "./api/project-env.js";
 import { buildsRouter } from "./api/builds.js";
 import { reconcileDeployments } from "./health/reconcile.js";
 import { startOrphanSweeper } from "./scripts/orphans.js";
+import { startRetentionSweeper } from "./retention/sweeper.js";
 
 config();
 
@@ -45,8 +46,8 @@ reconcileDeployments()
   .finally(() => {
     startHealthChecker();
     startOrphanSweeper();
+    startRetentionSweeper();
   });
-
 app.post("/webhook", express.raw({ type: "application/json" }), async (req, res) => {
   const signature = req.headers["x-hub-signature-256"] as string | undefined;
   if (!signature || !Buffer.isBuffer(req.body)) {
