@@ -15,7 +15,8 @@
   "type": "module",
   "main": "index.ts",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "dev:server": "nodemon --exec tsx src/index.ts",
     "dev:worker": "nodemon --exec tsx src/worker/worker.ts",
     "dev:proxy": "nodemon --exec tsx src/proxy/proxy.ts",
@@ -50,6 +51,7 @@
     "nodemon": "^3.1.14",
     "ts-node": "^10.9.2",
     "tsx": "^4.23.12",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.12"
   }
 }

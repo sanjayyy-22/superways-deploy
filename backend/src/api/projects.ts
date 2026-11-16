@@ -13,12 +13,9 @@ import {
 import { getRepoById, upsertWebhook, deleteWebhook, setWebhookEvents } from "../github.js";   // deleteWebhook is new
 import { removeExistingContainer } from "../deploy/deploy.js"; 
 import { requestPreviewTeardown } from "../preview.js";
+import { slugify } from "../slug.js";
 
 export const projectsRouter = Router();
-
-function slugify(fullName: string): string {
-  return fullName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50);
-}
 
 projectsRouter.get("/api/projects", requireAuth, (req, res) => {
   res.json(getProjectsByUser(req.user!.id));
