@@ -2,7 +2,7 @@ import Database from "better-sqlite3";
 import path from "path";
 import crypto from "crypto";
 
-const DB_PATH = path.join(process.cwd(), "krane.db");
+const DB_PATH = process.env.KRANE_DB_PATH ?? path.join(process.cwd(), "krane.db");
 const db = new Database(DB_PATH);
 
 db.pragma("journal_mode = WAL"); // better concurrent read/write behavior, standard for SQLite in apps
@@ -98,11 +98,10 @@ function addColumnIfMissing(table: string, column: string, ddl: string) {
     db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
   }
 }
-addColumnIfMissing("users", "github_token_enc", "TEXT");
 
-addColumnIfMissing("projects", "previews_enabled", "INTEGER NOT NULL DEFAULT 0");
-
-addColumnIfMissing("builds", "log_pruned", "INTEGER NOT NULL DEFAULT 0");
+// addColumnIfMissing("users", "github_token_enc", "TEXT");
+// addColumnIfMissing("projects", "previews_enabled", "INTEGER NOT NULL DEFAULT 0");
+// addColumnIfMissing("builds", "log_pruned", "INTEGER NOT NULL DEFAULT 0");
 
 export function setProjectPreviews(id: number, enabled: boolean): void {
   db.prepare(`UPDATE projects SET previews_enabled = ? WHERE id = ?`).run(enabled ? 1 : 0, id);
@@ -342,6 +341,12 @@ db.exec(`
   );
 `);
 
+addColumnIfMissing("users", "github_token_enc", "TEXT");
+addColumnIfMissing("deployments", "project_id", "INTEGER");
+addColumnIfMissing("projects", "previews_enabled", "INTEGER NOT NULL DEFAULT 0");
+addColumnIfMissing("projects", "app_port", "INTEGER NOT NULL DEFAULT 8080");
+addColumnIfMissing("builds", "log_pruned", "INTEGER NOT NULL DEFAULT 0");
+
 export type BuildStatus = "queued" | "cloning" | "building" | "starting" | "live" | "failed";
 
 export interface Build {
@@ -486,7 +491,7 @@ export function getPreviewsWithStatus(projectId: number): PreviewWithStatus[] {
   `).all(projectId) as PreviewWithStatus[];
 }
 
-addColumnIfMissing("projects", "app_port", "INTEGER NOT NULL DEFAULT 8080");
+//addColumnIfMissing("projects", "app_port", "INTEGER NOT NULL DEFAULT 8080");
 
 export function setProjectPort(id: number, port: number): void {
   db.prepare(`UPDATE projects SET app_port = ? WHERE id = ?`).run(port, id);
@@ -542,4 +547,21 @@ export function pruneBuildLogs(keepPerProject: number): { builds: number; lines:
     return { builds: marked.changes, lines: deleted.changes };
   });
   return run(keepPerProject);
+}
+
+export function resetDatabaseForTests(): void {
+  // checks the connection itself, not an environment variable, so it can never wipe a file on disk
+  if (!db.memory) throw new Error("refusing to reset a database that is not in-memory");
+  db.pragma("foreign_keys = OFF");
+  try {
+    for (const table of [
+      "build_logs", "builds", "env_vars", "previews", "restart_attempts",
+      "deployments", "projects", "sessions", "users",
+    ]) {
+      db.prepare(`DELETE FROM ${table}`).run();
+    }
+    db.prepare(`DELETE FROM sqlite_sequence`).run();
+  } finally {
+    db.pragma("foreign_keys = ON");
+  }
 }
