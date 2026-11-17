@@ -33,6 +33,7 @@ deployActionsRouter.post("/api/projects/:id/deploy", requireAuth, async (req, re
       branch: project.branch,
       commitSha,
       repoName: project.slug,
+      source: "manual",
     });
     res.status(202).json({ jobId: job.id, commitSha });
   } catch (err: any) {
