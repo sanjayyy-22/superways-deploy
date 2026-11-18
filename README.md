@@ -1,3 +1,5 @@
+![CI](https://github.com/sanjayyy-22/superways-deploy/actions/workflows/ci.yml/badge.svg)
+
 # superways-deploy
 
 A self-hosted deployment platform. Connect a GitHub repo, push code, and it builds a Docker

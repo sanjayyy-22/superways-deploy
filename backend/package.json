@@ -16,6 +16,7 @@
   "main": "index.ts",
   "scripts": {
     "test": "vitest run",
+    "typecheck": "tsc --noEmit",
     "test:watch": "vitest",
     "dev:server": "nodemon --exec tsx src/index.ts",
     "dev:worker": "nodemon --exec tsx src/worker/worker.ts",
