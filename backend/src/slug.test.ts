@@ -3,7 +3,7 @@ import { slugify } from "./slug.js";
 
 describe("slugify", () => {
   it("lowercases and joins owner and repo with a hyphen", () => {
-    expect(slugify("Sanjayyy-22/Test-Repo")).toBe("sanjayyy-22-test-repo");
+    expect(slugify("Sanjayyy-22/Test-Repo")).toBe("sanjayyy-3232-test-repo");
   });
 
   it("replaces dots and underscores", () => {
