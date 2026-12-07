@@ -3,6 +3,7 @@ import httpProxy from 'http-proxy'
 import { getLatestDeployment, getProjectByDeploymentName } from '../store/store.js'
 import { appNameFromHost } from './host.js';
 import { baseDomain } from '../config.js';
+import "dotenv/config";
 
 const proxy = httpProxy.createProxyServer({})
 const PROXY_PORT = process.env.PROXY_PORT || 9000;
@@ -40,5 +41,5 @@ const server = http.createServer(async (req, res) => {
 })
 
 server.listen(PROXY_PORT, () => {
-    console.log(`Proxy server listening on port ${PROXY_PORT}`)
-})
+  console.log(`Reverse proxy listening on port ${PROXY_PORT}, serving <app>.${baseDomain()}`);
+});

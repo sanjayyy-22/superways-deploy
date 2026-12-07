@@ -3,4 +3,4 @@ backend/workspace/
 backend/krane.db*
 backend/.env
 frontend/node_modules/
-frontend/dist/
+frontend/dist/backend/dist/

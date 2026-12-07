@@ -21,6 +21,11 @@
     "dev:server": "nodemon --exec tsx src/index.ts",
     "dev:worker": "nodemon --exec tsx src/worker/worker.ts",
     "dev:proxy": "nodemon --exec tsx src/proxy/proxy.ts",
+    "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"",
+    "build": "npm run clean && tsc -p tsconfig.build.json",
+    "start:server": "node dist/index.js",
+    "start:worker": "node dist/worker/worker.js",
+    "start:proxy": "node dist/proxy/proxy.js",
     "start": "docker start krane-redis 2>/dev/null || docker run -d --name krane-redis -p 6379:6379 redis:7-alpine"
   },
   "dependencies": {

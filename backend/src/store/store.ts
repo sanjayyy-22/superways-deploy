@@ -1,8 +1,14 @@
 import Database from "better-sqlite3";
 import path from "path";
 import crypto from "crypto";
+import { databasePath } from "../config.js";
+import fs from "fs";
 
-const DB_PATH = process.env.KRANE_DB_PATH ?? path.join(process.cwd(), "krane.db");
+const DB_PATH = databasePath();
+if (DB_PATH !== ":memory:") {
+  fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
+  console.log(`[data] database: ${DB_PATH}`); // every process prints this, so a mismatch is easy to spot
+}
 const db = new Database(DB_PATH);
 
 db.pragma("journal_mode = WAL"); // better concurrent read/write behavior, standard for SQLite in apps

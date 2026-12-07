@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { appUrl, baseDomain } from "./config.js";
+import { appUrl, baseDomain, databasePath, dataDir, workspaceRoot } from "./config.js";
+import path from "path";
 
 const KEYS = ["BASE_DOMAIN", "PUBLIC_SCHEME", "PUBLIC_PROXY_PORT", "PROXY_PORT"];
 
@@ -40,5 +41,36 @@ describe("appUrl", () => {
   it("falls back to http for an unrecognised scheme", () => {
     setEnv({ BASE_DOMAIN: "example.com", PUBLIC_SCHEME: "ftp" });
     expect(appUrl("a")).toMatch(/^http:\/\//);
+  });
+});
+
+function setLocations(values: Record<string, string | undefined> = {}) {
+  for (const key of ["DATA_DIR", "KRANE_DB_PATH"]) vi.stubEnv(key, values[key]);
+}
+
+describe("data locations", () => {
+  it("defaults to the current directory", () => {
+    setLocations();
+    expect(dataDir()).toBe(process.cwd());
+    expect(databasePath()).toBe(path.join(process.cwd(), "krane.db"));
+    expect(workspaceRoot()).toBe(path.join(process.cwd(), "workspace"));
+  });
+
+  it("keeps the database and clones under DATA_DIR", () => {
+    setLocations({ DATA_DIR: "/srv/krane" });
+    const root = path.resolve("/srv/krane");
+    expect(databasePath()).toBe(path.join(root, "krane.db"));
+    expect(workspaceRoot()).toBe(path.join(root, "workspace"));
+  });
+
+  it("ignores a blank DATA_DIR", () => {
+    setLocations({ DATA_DIR: "   " });
+    expect(dataDir()).toBe(process.cwd());
+  });
+
+  it("lets KRANE_DB_PATH override only the database file", () => {
+    setLocations({ DATA_DIR: "/srv/krane", KRANE_DB_PATH: ":memory:" });
+    expect(databasePath()).toBe(":memory:");
+    expect(workspaceRoot()).toBe(path.join(path.resolve("/srv/krane"), "workspace"));
   });
 });

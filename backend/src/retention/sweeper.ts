@@ -3,6 +3,7 @@ import path from "path";
 import { buildQueue } from "../worker/queue.js";
 import { pruneBuildLogs } from "../store/store.js";
 import { planImagePrune, applyImagePrune } from "./images.js";
+import { workspaceRoot } from "../config.js";
 
 function envNumber(name: string, fallback: number, min = 0): number {
   const n = Number(process.env[name]);
@@ -10,7 +11,7 @@ function envNumber(name: string, fallback: number, min = 0): number {
 }
 
 async function sweepWorkspace(maxAgeHours: number): Promise<number> {
-  const dir = path.join(process.cwd(), "workspace"); // both processes start from backend/, so this is the worker's folder
+  const dir = workspaceRoot();
   let entries: string[];
   try {
     entries = await fs.readdir(dir);

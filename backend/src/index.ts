@@ -1,7 +1,6 @@
 import { handlePullRequestEvent } from "./api/pull-request.js";
 import express from "express";
 import { Webhooks } from "@octokit/webhooks";
-import { config } from "dotenv";
 import cookieParser from "cookie-parser";
 import { buildQueue } from "./worker/queue.js";
 import { streamLogsHandler } from "./api/log.js";
@@ -17,8 +16,6 @@ import { buildsRouter } from "./api/builds.js";
 import { reconcileDeployments } from "./health/reconcile.js";
 import { startOrphanSweeper } from "./scripts/orphans.js";
 import { startRetentionSweeper } from "./retention/sweeper.js";
-
-config();
 
 const app = express();
 app.use(cookieParser());

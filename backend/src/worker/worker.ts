@@ -14,6 +14,7 @@ import "dotenv/config";
 import { rollbackDeployment } from "./rollback.js";
 import { createBuildLogger } from "./build-log.js";
 import { removePreviewContainer } from "./teardown.js";
+import { workspaceRoot } from "../config.js";
 dotenv.config();
 
 const connection = {
@@ -23,7 +24,7 @@ const connection = {
 
 
 
-const WORKSPACE_DIR = path.join(process.cwd(), "workspace");
+const WORKSPACE_DIR = workspaceRoot();
 
 function workspaceDir(repoName: string, commitSha: string, jobId: string | number) {
   return path.join(WORKSPACE_DIR, `${repoName}-${commitSha.slice(0, 7)}-${jobId}`);
