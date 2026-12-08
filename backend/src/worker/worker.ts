@@ -11,6 +11,7 @@ import dotenv from "dotenv";
 import { runExclusive } from "./mutex.js";
 import { decrypt } from "../crypto.js";
 import "dotenv/config";
+import "../guard-proxy.js";
 import { rollbackDeployment } from "./rollback.js";
 import { createBuildLogger } from "./build-log.js";
 import { removePreviewContainer } from "./teardown.js";

@@ -1,3 +1,8 @@
+import "dotenv/config";
+import "./guard-server.js";
+
+import { healthRouter } from "./health/healthz.js";
+import { mountDashboard, dashboardDir, apiNotFound, securityHeaders } from "./dashboard.js";
 import { handlePullRequestEvent } from "./api/pull-request.js";
 import express from "express";
 import { Webhooks } from "@octokit/webhooks";
@@ -19,12 +24,16 @@ import { startRetentionSweeper } from "./retention/sweeper.js";
 
 const app = express();
 app.use(cookieParser());
+app.use(securityHeaders);
+app.use(healthRouter);
+
 app.use(authRouter);
 app.use(reposRouter);
 app.use(projectsRouter);
 app.use(deployActionsRouter);
 app.use(projectEnvRouter);
 app.use(buildsRouter);
+
 
 const port = process.env.PORT || 8080;
 const TARGET_BRANCH = process.env.TARGET_BRANCH || "main";
@@ -109,10 +118,16 @@ app.get("/api/deployments", requireAuth, (req, res) => {
   res.json(getDeploymentsByUser(req.user!.id));
 });
 
+app.get("/logs", requireAuth, streamLogsHandler);
+
+
+if (mountDashboard(app)) console.log(`[dashboard] serving ${dashboardDir()}`);
+else console.log("[dashboard] no build found (development uses the Vite server)");
+app.use(apiNotFound);
 
 const httpServer = app.listen(port, () => {
   console.log(`Server listening on port ${port}`);
   startHealthChecker();
 });
 
-app.get("/logs", requireAuth, streamLogsHandler);
+

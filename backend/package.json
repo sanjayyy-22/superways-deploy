@@ -26,7 +26,8 @@
     "start:server": "node dist/index.js",
     "start:worker": "node dist/worker/worker.js",
     "start:proxy": "node dist/proxy/proxy.js",
-    "start": "docker start krane-redis 2>/dev/null || docker run -d --name krane-redis -p 6379:6379 redis:7-alpine"
+    "start": "docker start krane-redis 2>/dev/null || docker run -d --name krane-redis -p 6379:6379 redis:7-alpine",
+    "start:app":"npm run start:server & npm run start:worker & npm run start:proxy"
   },
   "dependencies": {
     "@octokit/webhooks": "^14.2.0",

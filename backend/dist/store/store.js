@@ -407,4 +407,10 @@ export function resetDatabaseForTests() {
         db.pragma("foreign_keys = ON");
     }
 }
+export function pingDatabase() {
+    db.prepare("SELECT 1").get();
+}
+export function closeDatabase() {
+    db.close();
+}
 //# sourceMappingURL=store.js.map

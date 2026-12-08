@@ -4,6 +4,7 @@ import { getLatestDeployment, getProjectByDeploymentName } from '../store/store.
 import { appNameFromHost } from './host.js';
 import { baseDomain } from '../config.js';
 import "dotenv/config";
+import "../guard-proxy.js";
 
 const proxy = httpProxy.createProxyServer({})
 const PROXY_PORT = process.env.PROXY_PORT || 9000;

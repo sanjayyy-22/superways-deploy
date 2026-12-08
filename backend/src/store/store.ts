@@ -571,3 +571,11 @@ export function resetDatabaseForTests(): void {
     db.pragma("foreign_keys = ON");
   }
 }
+
+export function pingDatabase(): void {
+  db.prepare("SELECT 1").get();
+}
+
+export function closeDatabase(): void {
+  db.close();
+}
