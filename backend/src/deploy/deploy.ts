@@ -84,7 +84,7 @@ export async function runContainer(
     Env: loadEnv(repoName, port),
     ExposedPorts: { [portKey]: {} },
     HostConfig: {
-      PortBindings: { [portKey]: [{ HostPort: "0" }] },
+      PortBindings: { [portKey]: [{ HostIp: "127.0.0.1", HostPort: "0" }] },
       ...resourceLimits(),
     },
   });

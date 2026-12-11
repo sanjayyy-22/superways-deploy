@@ -25,7 +25,7 @@ const server = http.createServer(async (req, res) => {
         return
     }
 
-    const target = `http://localhost:${deployment.host_port}`
+    const target = `http://127.0.0.1:${deployment.host_port}`;
 
     proxy.web(req, res, { target }, (err) => {
         console.error(`Proxy error for ${repoName}:`, err.message);
@@ -41,6 +41,8 @@ const server = http.createServer(async (req, res) => {
 
 })
 
-server.listen(PROXY_PORT, () => {
+const onListening = () =>
   console.log(`Reverse proxy listening on port ${PROXY_PORT}, serving <app>.${baseDomain()}`);
-});
+const listenHost = process.env.LISTEN_HOST?.trim();
+if (listenHost) server.listen(Number(PROXY_PORT), listenHost, onListening);
+else server.listen(PROXY_PORT, onListening);

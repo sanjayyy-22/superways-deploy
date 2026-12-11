@@ -125,9 +125,9 @@ if (mountDashboard(app)) console.log(`[dashboard] serving ${dashboardDir()}`);
 else console.log("[dashboard] no build found (development uses the Vite server)");
 app.use(apiNotFound);
 
-const httpServer = app.listen(port, () => {
-  console.log(`Server listening on port ${port}`);
-  startHealthChecker();
-});
+const onListening = () => console.log(`Server listening on port ${port}`);
+const listenHost = process.env.LISTEN_HOST?.trim();
 
-
+const httpServer = listenHost
+  ? app.listen(Number(port), listenHost, onListening)
+  : app.listen(port, onListening);
